@@ -29,9 +29,6 @@ Build configs: `bsconfig.json` (release), `bsconfig.dev.json` (DEBUG prints, for
 
 In the simulator, drive the app with ECP: `curl -d '' localhost:8060/keypress/Select` (start it with `-e`).
 
-```sh
-```
-
 Developer mode on the Roku: press Home 3×, Up 2×, Right, Left, Right, Left, Right, then set a password.
 
 ## Layout
