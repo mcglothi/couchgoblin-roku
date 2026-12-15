@@ -1,7 +1,5 @@
 ' Unit tests for source/plex/Plex.bs (run against the transpiled build/staging copy by scripts/test.sh).
-sub Main()
-    m.fails = 0
-    m.runs = 0
+sub testPlexBasics()
     dev = { clientId: "cid", version: "0.1.1", model: "4230X", osVersion: "9.4.0", friendlyName: "CouchGoblin (Den)" }
 
     h = Plex_headers(dev)
@@ -36,13 +34,4 @@ sub Main()
     check("media url adds token", Plex_mediaUrl("https://h:32400/", "/library/metadata/1/thumb", "t") = "https://h:32400/library/metadata/1/thumb?X-Plex-Token=t")
     check("media url appends to query", Plex_mediaUrl("https://h", "/x?a=1", "t") = "https://h/x?a=1&X-Plex-Token=t")
 
-    print "RESULT " + m.runs.toStr() + " run, " + m.fails.toStr() + " failed"
-end sub
-
-sub check(name as string, ok as boolean)
-    m.runs = m.runs + 1
-    if not ok then
-        m.fails = m.fails + 1
-        print "FAIL " + name
-    end if
 end sub

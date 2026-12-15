@@ -113,6 +113,160 @@ namespace Plex
         return out
     end function
 
+    ' --- Server paths (relative to the chosen server's base URI) ---
+
+    function hubsPath() as string
+        return "/hubs?count=12&includeLibraryPlaylists=0&excludeFields=summary"
+    end function
+
+    function metadataPath(ratingKey as string) as string
+        return "/library/metadata/" + ratingKey
+    end function
+
+    function childrenPath(ratingKey as string) as string
+        return "/library/metadata/" + ratingKey + "/children"
+    end function
+
+    ' A thumbnail sized by the server's photo transcoder: full-size art would exhaust an older Roku's texture memory.
+    function photoPath(imagePath as string, width as integer, height as integer) as string
+        if imagePath = "" then return ""
+        enc = CreateObject("roUrlTransfer").Escape(imagePath)
+        return "/photo/:/transcode?width=" + width.toStr() + "&height=" + height.toStr() + "&minSize=1&upscale=1&url=" + enc
+    end function
+
+    ' --- Parsing ---
+
+    ' Hub types the video client shows; music, photo and playlist hubs are skipped for now.
+    function isVideoType(t as string) as boolean
+        return t = "movie" or t = "show" or t = "season" or t = "episode" or t = "mixed" or t = "clip"
+    end function
+
+    ' /hubs -> [{ title, hubIdentifier, key, more, items: [item] }], only non-empty video hubs.
+    function parseHubs(json as dynamic) as object
+        rows = []
+        mc = Plex.container(json)
+        if mc = invalid or type(mc.Hub) <> "roArray" then return rows
+        for each h in mc.Hub
+            items = Plex.parseItems(h.Metadata)
+            if Plex.isVideoType(Plex.toStr(h.type)) and items.count() > 0 then
+                rows.push({ title: Plex.toStr(h.title), hubIdentifier: Plex.toStr(h.hubIdentifier), key: Plex.toStr(h.key), more: h.more = true, items: items })
+            end if
+        end for
+        return rows
+    end function
+
+    ' A container's Metadata list (/children, /library/sections/N/all, ...) -> [item].
+    function parseChildren(json as dynamic) as object
+        mc = Plex.container(json)
+        if mc = invalid then return []
+        return Plex.parseItems(mc.Metadata)
+    end function
+
+    ' /library/metadata/N -> item, or invalid.
+    function parseMetadata(json as dynamic) as dynamic
+        items = Plex.parseChildren(json)
+        if items.count() = 0 then return invalid
+        return items[0]
+    end function
+
+    function parseItems(list as dynamic) as object
+        out = []
+        if type(list) <> "roArray" then return out
+        for each m in list
+            if type(m) = "roAssociativeArray" and m.ratingKey <> invalid then out.push(Plex.parseItem(m))
+        end for
+        return out
+    end function
+
+    ' One Metadata entry -> the flat item the screens use. Times are milliseconds.
+    ' poster: the portrait image for rows (an episode uses its show's poster); art: the backdrop.
+    function parseItem(m as object) as object
+        t = Plex.toStr(m.type)
+        item = {
+            ratingKey: Plex.toStr(m.ratingKey)
+            type: t
+            title: Plex.toStr(m.title)
+            showTitle: Plex.toStr(m.grandparentTitle)
+            summary: Plex.toStr(m.summary)
+            year: Plex.toInt(m.year)
+            index: Plex.toInt(m.index)
+            parentIndex: Plex.toInt(m.parentIndex)
+            duration: Plex.toInt(m.duration)
+            viewOffset: Plex.toInt(m.viewOffset)
+            viewCount: Plex.toInt(m.viewCount)
+            leafCount: Plex.toInt(m.leafCount)
+            viewedLeafCount: Plex.toInt(m.viewedLeafCount)
+            contentRating: Plex.toStr(m.contentRating)
+            rating: Plex.toFloat(m.audienceRating)
+            thumb: Plex.toStr(m.thumb)
+            art: Plex.toStr(m.art)
+            poster: Plex.toStr(m.thumb)
+            showKey: Plex.toStr(m.grandparentRatingKey)
+            seasonKey: Plex.toStr(m.parentRatingKey)
+            genres: []
+            videoResolution: ""
+        }
+        if t = "episode" then
+            if m.grandparentThumb <> invalid then item.poster = Plex.toStr(m.grandparentThumb)
+            if item.art = "" then item.art = Plex.toStr(m.grandparentArt)
+        end if
+        if type(m.Genre) = "roArray" then
+            for each g in m.Genre
+                item.genres.push(Plex.toStr(g.tag))
+            end for
+        end if
+        if type(m.Media) = "roArray" and m.Media.count() > 0 then item.videoResolution = Plex.toStr(m.Media[0].videoResolution)
+        item.label = Plex.itemLabel(item)
+        return item
+    end function
+
+    ' The line under a poster: "Show · S1 E3" for episodes, the year for movies, "N episodes" for seasons.
+    function itemLabel(item as object) as string
+        if item.type = "episode" then return item.showTitle + " · S" + item.parentIndex.toStr() + " E" + item.index.toStr()
+        if item.type = "season" and item.leafCount > 0 then return item.leafCount.toStr() + " episodes"
+        if item.year > 0 then return item.year.toStr()
+        return ""
+    end function
+
+    ' 0..1 progress through an item, for the resume bar; 0 when unstarted or finished.
+    function progress(item as object) as float
+        if item.duration <= 0 or item.viewOffset <= 0 then return 0
+        f = item.viewOffset / item.duration
+        if f > 1 then return 1
+        return f
+    end function
+
+    ' "1 h 30 min" / "45 min".
+    function formatDuration(ms as integer) as string
+        mins = Int(ms / 60000)
+        if mins < 60 then return mins.toStr() + " min"
+        rest = mins MOD 60
+        if rest = 0 then return Int(mins / 60).toStr() + " h"
+        return Int(mins / 60).toStr() + " h " + rest.toStr() + " min"
+    end function
+
+    function container(json as dynamic) as dynamic
+        if type(json) <> "roAssociativeArray" or type(json.MediaContainer) <> "roAssociativeArray" then return invalid
+        return json.MediaContainer
+    end function
+
+    function toInt(v as dynamic) as integer
+        if v = invalid then return 0
+        t = type(v)
+        if t = "roString" or t = "String" then return v.toInt()
+        if t = "roInteger" or t = "Integer" then return v
+        if t = "roLongInteger" or t = "LongInteger" or t = "roFloat" or t = "Float" or t = "roDouble" or t = "Double" then return Int(v)
+        return 0
+    end function
+
+    function toFloat(v as dynamic) as float
+        if v = invalid then return 0
+        t = type(v)
+        if t = "roString" or t = "String" then return Val(v)
+        if t = "roInteger" or t = "Integer" or t = "roLongInteger" or t = "LongInteger" or t = "roFloat" or t = "Float" or t = "roDouble" or t = "Double" then return v
+        return 0
+    end function
+
     function toStr(v as dynamic) as string
         if v = invalid then return ""
         t = type(v)

@@ -1,0 +1,3 @@
+{"MediaContainer":{"size":2,"Metadata":[
+ {"ratingKey":"201","key":"/library/metadata/201","type":"episode","title":"The Pilot","grandparentTitle":"Sample Show","index":1,"parentIndex":1,"thumb":"/library/metadata/201/thumb/1","duration":2700000,"viewOffset":600000,"summary":"Episode one."},
+ {"ratingKey":"202","key":"/library/metadata/202","type":"episode","title":"The Second One","grandparentTitle":"Sample Show","index":2,"parentIndex":1,"thumb":"/library/metadata/202/thumb/1","duration":2700000,"viewCount":2,"summary":"Episode two."}]}}
