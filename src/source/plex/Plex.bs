@@ -344,6 +344,32 @@ namespace Plex
         return Plex.toStr(json.authToken)
     end function
 
+    ' Marks an item watched (used when playback reaches the end, so the show's On Deck has moved on).
+    function scrobblePath(ratingKey as string) as string
+        return "/:/scrobble?identifier=com.plexapp.plugins.library&key=" + ratingKey
+    end function
+
+    ' A show with its On Deck episode (the next one to watch).
+    function showOnDeckPath(showKey as string) as string
+        return "/library/metadata/" + showKey + "?includeOnDeck=1"
+    end function
+
+    ' The On Deck episode inside a show's metadata, or invalid. Plex sends OnDeck.Metadata as a single object (seen
+    ' live, 2026-12-15), not a list; both are accepted.
+    function parseOnDeck(json as dynamic) as dynamic
+        mc = Plex.container(json)
+        if mc = invalid or type(mc.Metadata) <> "roArray" or mc.Metadata.count() = 0 then return invalid
+        od = mc.Metadata[0].OnDeck
+        if type(od) <> "roAssociativeArray" then return invalid
+        m = od.Metadata
+        if type(m) = "roArray" then
+            if m.count() = 0 then return invalid
+            m = m[0]
+        end if
+        if type(m) <> "roAssociativeArray" or m.ratingKey = invalid then return invalid
+        return Plex.parseItem(m)
+    end function
+
     function toStr(v as dynamic) as string
         if v = invalid then return ""
         t = type(v)

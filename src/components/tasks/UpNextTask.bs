@@ -1,0 +1,22 @@
+sub init()
+    m.top.functionName = "work"
+end sub
+
+sub work()
+    s = Session.server()
+    headers = Plex.headers(DeviceInfo.get(), s.accessToken)
+    Http.get(s.uri + Plex.scrobblePath(m.top.ratingKey), headers, 5000)
+    res = Http.get(s.uri + Plex.showOnDeckPath(m.top.showKey), headers)
+    nxt = Plex.parseOnDeck(res.json)
+    #if DEBUG
+        found = "none"
+        if nxt <> invalid then found = nxt.ratingKey
+        print "[upnext] after " + m.top.ratingKey + ": " + res.code.toStr() + " -> " + found
+    #end if
+    ' On Deck can still point at the episode just finished if the scrobble hasn't landed: no Up Next then.
+    if nxt = invalid or nxt.ratingKey = m.top.ratingKey then
+        m.top.next = {}
+        return
+    end if
+    m.top.next = nxt
+end sub

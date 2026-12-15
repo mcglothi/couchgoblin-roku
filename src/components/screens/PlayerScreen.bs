@@ -5,12 +5,19 @@ sub init()
     m.video.observeField("position", "onPosition")
     m.top.observeField("focusedChild", "onFocus")
     m.lastReportAt = -1
+    m.endedAt = invalid
     m.finished = false
     m.startOffset = 0
+    m.next = invalid
+    m.upNext = m.top.findNode("upNext")
+    m.countdown = m.top.findNode("countdown")
+    m.countdown.observeField("fire", "onTick")
+    m.upNextActions = m.top.findNode("upNextActions")
+    m.upNextActions.observeField("itemSelected", "playNext")
 end sub
 
 sub onFocus()
-    if m.top.hasFocus() then m.video.setFocus(true)
+    if m.top.hasFocus() and m.next = invalid then m.video.setFocus(true)
 end sub
 
 sub onParams()
@@ -33,6 +40,13 @@ sub onParams()
     m.video.content = content
     m.video.control = "play"
     m.video.setFocus(true)
+    #if FIXTURES
+        ' No real stream in the simulator: pretend the video ends after 2 s, to exercise Up Next.
+        m.fakeEnd = CreateObject("roSGNode", "Timer")
+        m.fakeEnd.duration = 2
+        m.fakeEnd.observeField("fire", "onFinished")
+        m.fakeEnd.control = "start"
+    #end if
     #if DEBUG
         print "[player] start " + p.ratingKey + " at " + Int(p.offset / 1000).toStr() + "s"
     #end if
@@ -46,7 +60,7 @@ sub onState(event as object)
     if state = "playing" or state = "paused" or state = "buffering" then
         report(state)
     else if state = "finished" then
-        finish()
+        onFinished()
     else if state = "error" then
         m.status.text = "Playback failed: " + m.video.errorMsg + " (" + m.video.errorCode.toStr() + ")"
         report("stopped")
@@ -68,7 +82,68 @@ sub report(state as string)
     if m.timeline = invalid then return
     timeMs = Int(m.video.position * 1000)
     if timeMs <= 0 then timeMs = m.startOffset
+    if m.endedAt <> invalid then timeMs = m.endedAt
     m.timeline.report = { state: state, timeMs: timeMs }
+end sub
+
+' The end of the video: an episode looks for the next one (Up Next), anything else returns.
+sub onFinished()
+    p = m.top.params
+    m.endedAt = p.duration
+    if p.itemType = "episode" and p.showKey <> invalid and p.showKey <> "" then
+        report("stopped")
+        m.timeline = invalid
+        m.finished = true
+        m.video.control = "stop"
+        m.status.text = ""
+        m.nextTask = CreateObject("roSGNode", "UpNextTask")
+        m.nextTask.ratingKey = p.ratingKey
+        m.nextTask.showKey = p.showKey
+        m.nextTask.observeField("next", "onNext")
+        m.nextTask.control = "run"
+    else
+        finish()
+    end if
+end sub
+
+sub onNext(event as object)
+    n = event.getData()
+    if n.ratingKey = invalid then
+        m.top.done = { pop: true }
+        return
+    end if
+    m.next = n
+    m.secondsLeft = 10
+    m.top.findNode("upNextTitle").text = n.title
+    showCountdown()
+    m.upNext.visible = true
+    ' The overlay takes the remote: the Video node would otherwise swallow OK.
+    m.upNextActions.setFocus(true)
+    m.countdown.control = "start"
+    #if DEBUG
+        print "[player] up next " + n.ratingKey
+    #end if
+end sub
+
+sub showCountdown()
+    m.top.findNode("upNextEyebrow").text = "Up next · S" + m.next.parentIndex.toStr() + " E" + m.next.index.toStr() + " · in " + m.secondsLeft.toStr() + " s"
+end sub
+
+sub onTick()
+    m.secondsLeft = m.secondsLeft - 1
+    if m.secondsLeft <= 0 then
+        playNext()
+    else
+        showCountdown()
+    end if
+end sub
+
+sub playNext()
+    if m.next = invalid or m.leaving = true then return
+    m.leaving = true
+    m.countdown.control = "stop"
+    n = m.next
+    m.top.done = { replace: "PlayerScreen", params: { ratingKey: n.ratingKey, title: n.title, duration: n.duration, offset: n.viewOffset, itemType: "episode", showKey: m.top.params.showKey } }
 end sub
 
 sub finish()
@@ -80,8 +155,17 @@ sub finish()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if press and m.next <> invalid and key = "back" then
+        m.countdown.control = "stop"
+        m.top.done = { pop: true }
+        return true
+    end if
     if press and key = "back" then
-        finish()
+        if m.finished then
+            m.top.done = { pop: true }
+        else
+            finish()
+        end if
         return true
     end if
     return false

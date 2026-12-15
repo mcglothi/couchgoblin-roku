@@ -61,6 +61,12 @@ sub onScreenDone(event as object)
     if type(r) <> "roAssociativeArray" then return
     if r.push <> invalid then
         push(r.push, r.params)
+    else if r.replace <> invalid then
+        ' Swap the top screen (e.g. the player moving on to the next episode).
+        top = m.stack.pop()
+        top.unobserveField("done")
+        m.stage.removeChild(top)
+        push(r.replace, r.params)
     else if r.reset <> invalid then
         reset(r.reset, r.params)
     else if r.pop = true then

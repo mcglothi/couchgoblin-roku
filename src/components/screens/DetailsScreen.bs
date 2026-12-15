@@ -77,7 +77,7 @@ sub onAction(event as object)
     e = m.entries[event.getData()]
     if e = invalid then return
     if e.play = true then
-        m.top.done = { push: "PlayerScreen", params: { ratingKey: m.item.ratingKey, title: m.item.title, duration: m.item.duration, offset: e.offset } }
+        m.top.done = { push: "PlayerScreen", params: { ratingKey: m.item.ratingKey, title: m.item.title, duration: m.item.duration, offset: e.offset, itemType: m.item.type, showKey: m.item.showKey } }
     else if e.open <> invalid then
         m.top.done = { push: "DetailsScreen", params: { ratingKey: e.open } }
     end if
