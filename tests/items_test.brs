@@ -90,5 +90,8 @@ sub testItems()
     check("selected audio title", Plex_selectedStreamTitle(mv.audioStreams, "Default") = "English (AAC Stereo)")
     check("subtitles off", Plex_selectedStreamTitle(mv.subtitleStreams, "Off") = "Off")
     check("stream selection", Plex_streamSelectionPath("11", "subtitle", "0") = "/library/parts/11?subtitleStreamID=0&allParts=1")
+    check("default bitrate", Instr(1, sp, "&videoResolution=1920x1080&maxVideoBitrate=20000") > 0)
+    check("original quality has no cap", Instr(1, Plex_streamPath("1", "s", dev, 0), "maxVideoBitrate") = 0)
+    check("low quality is 720p", Instr(1, Plex_streamPath("1", "s", dev, 2000), "&videoResolution=1280x720&maxVideoBitrate=2000") > 0)
     check("stop", Plex_stopTranscodePath("sess1") = "/video/:/transcode/universal/stop?session=sess1")
 end sub

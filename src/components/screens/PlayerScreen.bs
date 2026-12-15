@@ -102,6 +102,13 @@ sub updateSkip(posMs as integer)
     end if
     if m.activeMarker <> invalid and m.activeMarker.startMs = mk.startMs then return
     m.activeMarker = mk
+    if mk.type = "intro" and Prefs.autoSkipIntro() then
+        #if DEBUG
+            print "[player] auto-skipping intro"
+        #end if
+        onSkip()
+        return
+    end if
     label = "Skip intro"
     if mk.type = "credits" then label = "Skip credits"
     content = CreateObject("roSGNode", "ContentNode")
@@ -178,27 +185,39 @@ sub onFinished()
     end if
 end sub
 
+' Leaves the player once; late task results (Up Next) are ignored afterwards.
+sub leave()
+    if m.gone = true then return
+    m.gone = true
+    m.countdown.control = "stop"
+    m.top.done = { pop: true }
+end sub
+
 sub onNext(event as object)
+    if m.gone = true then return
     n = event.getData()
     if n.ratingKey = invalid then
-        m.top.done = { pop: true }
+        leave()
         return
     end if
     m.next = n
     m.secondsLeft = 10
+    if not Prefs.autoPlayNext() then m.secondsLeft = -1
     m.top.findNode("upNextTitle").text = n.title
     showCountdown()
     m.upNext.visible = true
     ' The overlay takes the remote: the Video node would otherwise swallow OK.
     m.upNextActions.setFocus(true)
-    m.countdown.control = "start"
+    if m.secondsLeft > 0 then m.countdown.control = "start"
     #if DEBUG
         print "[player] up next " + n.ratingKey
     #end if
 end sub
 
 sub showCountdown()
-    m.top.findNode("upNextEyebrow").text = "Up next · S" + m.next.parentIndex.toStr() + " E" + m.next.index.toStr() + " · in " + m.secondsLeft.toStr() + " s"
+    line = "Up next · S" + m.next.parentIndex.toStr() + " E" + m.next.index.toStr()
+    if m.secondsLeft > 0 then line = line + " · in " + m.secondsLeft.toStr() + " s"
+    m.top.findNode("upNextEyebrow").text = line
 end sub
 
 sub onTick()
@@ -211,8 +230,8 @@ sub onTick()
 end sub
 
 sub playNext()
-    if m.next = invalid or m.leaving = true then return
-    m.leaving = true
+    if m.next = invalid or m.gone = true then return
+    m.gone = true
     m.countdown.control = "stop"
     n = m.next
     m.top.done = { replace: "PlayerScreen", params: { ratingKey: n.ratingKey, title: n.title, duration: n.duration, offset: n.viewOffset, itemType: "episode", showKey: m.top.params.showKey } }
@@ -224,7 +243,7 @@ sub finish()
     hideSkip()
     report("stopped")
     m.video.control = "stop"
-    m.top.done = { pop: true }
+    leave()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
@@ -235,12 +254,12 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
     if press and m.next <> invalid and key = "back" then
         m.countdown.control = "stop"
-        m.top.done = { pop: true }
+        leave()
         return true
     end if
     if press and key = "back" then
         if m.finished then
-            m.top.done = { pop: true }
+            leave()
         else
             finish()
         end if

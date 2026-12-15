@@ -9,6 +9,7 @@
     <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
     <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
     <script type="text/brightscript" uri="pkg:/source/util/Session.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Prefs.bs" />
     <interface>
         <field id="ratingKey" type="string" />
         <field id="sessionId" type="string" />

@@ -7,6 +7,7 @@
     <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
     <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
     <script type="text/brightscript" uri="pkg:/source/util/Session.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Prefs.bs" />
     <interface>
         <field id="done" type="assocarray" />
         <field id="params" type="assocarray" onChange="onParams" />

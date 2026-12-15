@@ -1,0 +1,85 @@
+sub init()
+    m.list = m.top.findNode("list")
+    m.hint = m.top.findNode("hint")
+    m.list.observeField("itemSelected", "onSelected")
+    m.top.observeField("focusedChild", "onFocus")
+    m.choosingQuality = false
+    showMain()
+end sub
+
+sub onFocus()
+    if m.top.hasFocus() then m.list.setFocus(true)
+end sub
+
+sub showMain()
+    m.choosingQuality = false
+    m.top.findNode("title").text = "Settings"
+    m.hint.text = "Saved on this Roku."
+    show([
+        "Quality: " + Prefs.qualityLabel(Prefs.maxBitrate())
+        "Skip intros automatically: " + onOff(Prefs.autoSkipIntro())
+        "Play the next episode automatically: " + onOff(Prefs.autoPlayNext())
+    ])
+end sub
+
+sub showQualities()
+    m.choosingQuality = true
+    m.top.findNode("title").text = "Quality"
+    m.hint.text = "Lower it when streaming away from home or over Plex's relay."
+    labels = []
+    current = Prefs.maxBitrate()
+    for each q in Prefs.qualities()
+        label = q.label
+        if q.kbps = current then label = label + "   ✓"
+        labels.push(label)
+    end for
+    show(labels)
+end sub
+
+sub show(labels as object)
+    content = CreateObject("roSGNode", "ContentNode")
+    for each l in labels
+        content.createChild("ContentNode").title = l
+    end for
+    m.list.content = content
+    m.list.setFocus(true)
+end sub
+
+sub onSelected(event as object)
+    i = event.getData()
+    if m.choosingQuality then
+        q = Prefs.qualities()[i]
+        if q <> invalid then Store.write("maxBitrate", q.kbps.toStr())
+        showMain()
+        return
+    end if
+    if i = 0 then
+        showQualities()
+    else if i = 1 then
+        Store.write("autoSkipIntro", flag(not Prefs.autoSkipIntro()))
+        showMain()
+        m.list.jumpToItem = 1
+    else if i = 2 then
+        Store.write("autoPlayNext", flag(not Prefs.autoPlayNext()))
+        showMain()
+        m.list.jumpToItem = 2
+    end if
+end sub
+
+function onOff(v as boolean) as string
+    if v then return "On"
+    return "Off"
+end function
+
+function flag(v as boolean) as string
+    if v then return "1"
+    return "0"
+end function
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "back" and m.choosingQuality then
+        showMain()
+        return true
+    end if
+    return false
+end function
