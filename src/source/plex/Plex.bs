@@ -217,7 +217,17 @@ namespace Plex
                 item.genres.push(Plex.toStr(g.tag))
             end for
         end if
-        if type(m.Media) = "roArray" and m.Media.count() > 0 then item.videoResolution = Plex.toStr(m.Media[0].videoResolution)
+        item.partId = ""
+        item.audioStreams = []
+        item.subtitleStreams = []
+        if type(m.Media) = "roArray" and m.Media.count() > 0 then
+            item.videoResolution = Plex.toStr(m.Media[0].videoResolution)
+            parts = m.Media[0].Part
+            if type(parts) = "roArray" and parts.count() > 0 then
+                item.partId = Plex.toStr(parts[0].id)
+                Plex.parseStreams(parts[0].Stream, item)
+            end if
+        end if
         item.label = Plex.itemLabel(item)
         return item
     end function
@@ -421,6 +431,39 @@ namespace Plex
             if posMs >= mk.startMs and posMs < mk.endMs then return mk
         end for
         return invalid
+    end function
+
+    ' A part's streams -> item.audioStreams / item.subtitleStreams: [{ id, title, selected }].
+    sub parseStreams(streams as dynamic, item as object)
+        if type(streams) <> "roArray" then return
+        for each st in streams
+            kind = Plex.toInt(st.streamType)
+            if kind = 2 or kind = 3 then
+                title = Plex.toStr(st.extendedDisplayTitle)
+                if title = "" then title = Plex.toStr(st.displayTitle)
+                if title = "" then title = Plex.toStr(st.language)
+                entry = { id: Plex.toStr(st.id), title: title, selected: st.selected = true }
+                if kind = 2 then
+                    item.audioStreams.push(entry)
+                else
+                    item.subtitleStreams.push(entry)
+                end if
+            end if
+        end for
+    end sub
+
+    ' The selected stream's title, or the fallback (e.g. "Off" for subtitles).
+    function selectedStreamTitle(streams as object, fallback as string) as string
+        for each st in streams
+            if st.selected then return st.title
+        end for
+        return fallback
+    end function
+
+    ' Saves the user's audio or subtitle choice on the server (kind "audio" or "subtitle"; id "0" turns subtitles off).
+    ' The universal transcoder then uses it.
+    function streamSelectionPath(partId as string, kind as string, streamId as string) as string
+        return "/library/parts/" + partId + "?" + kind + "StreamID=" + streamId + "&allParts=1"
     end function
 
     function toStr(v as dynamic) as string

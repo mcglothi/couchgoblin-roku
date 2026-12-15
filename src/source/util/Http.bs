@@ -81,7 +81,7 @@ namespace Http
                 else
                     name = "metadata_" + parts[1]
                 end if
-            else if Instr(1, path, "/:/timeline") > 0 or Instr(1, path, "/:/scrobble") > 0 or Instr(1, path, "/transcode/universal/stop") > 0 then
+            else if Instr(1, path, "/library/parts/") > 0 or Instr(1, path, "/:/timeline") > 0 or Instr(1, path, "/:/scrobble") > 0 or Instr(1, path, "/transcode/universal/stop") > 0 then
                 return { code: 200, body: "", json: invalid, error: "" }
             end if
         end if

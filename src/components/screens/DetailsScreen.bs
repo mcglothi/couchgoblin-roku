@@ -1,4 +1,5 @@
 sub init()
+    m.picking = invalid
     m.actions = m.top.findNode("actions")
     m.status = m.top.findNode("status")
     m.actions.observeField("itemSelected", "onAction")
@@ -44,6 +45,8 @@ sub onResult(event as object)
         startLabel = "Play"
         if item.viewOffset > 0 then startLabel = "Play from the beginning"
         m.entries.push({ label: startLabel, play: true, offset: 0 })
+        if item.audioStreams.count() > 1 then m.entries.push({ label: "Audio: " + Plex.selectedStreamTitle(item.audioStreams, "Default"), pick: "audio" })
+        if item.subtitleStreams.count() > 0 then m.entries.push({ label: "Subtitles: " + Plex.selectedStreamTitle(item.subtitleStreams, "Off"), pick: "subtitle" })
     else
         for each c in r.children
             label = c.title
@@ -58,15 +61,55 @@ sub onResult(event as object)
         end for
         if m.entries.count() = 0 then m.status.text = "Nothing in here yet."
     end if
-    content = CreateObject("roSGNode", "ContentNode")
-    for each e in m.entries
-        content.createChild("ContentNode").title = e.label
-    end for
-    m.actions.content = content
-    m.actions.setFocus(true)
+    m.picking = invalid
+    showEntries(m.entries)
     #if DEBUG
         print "[details] " + item.type + " " + item.ratingKey + ": " + m.entries.count().toStr() + " actions"
     #end if
+end sub
+
+sub showEntries(entries as object)
+    content = CreateObject("roSGNode", "ContentNode")
+    for each e in entries
+        content.createChild("ContentNode").title = e.label
+    end for
+    m.actions.content = content
+    m.actions.jumpToItem = 0
+    m.actions.setFocus(true)
+end sub
+
+' The audio or subtitle choices, in place of the actions; Back returns to the actions.
+sub openPicker(kind as string)
+    m.picking = kind
+    streams = m.item.audioStreams
+    if kind = "subtitle" then streams = m.item.subtitleStreams
+    m.choices = []
+    if kind = "subtitle" then m.choices.push({ label: "Off", id: "0" })
+    for each st in streams
+        label = st.title
+        if st.selected then label = label + "   ✓"
+        m.choices.push({ label: label, id: st.id })
+    end for
+    showEntries(m.choices)
+end sub
+
+sub saveChoice(choice as object)
+    m.status.text = "Saving…"
+    m.write = CreateObject("roSGNode", "ServerWriteTask")
+    m.write.path = Plex.streamSelectionPath(m.item.partId, m.picking, choice.id)
+    m.write.observeField("code", "onSaved")
+    m.write.control = "run"
+    #if DEBUG
+        print "[details] set " + m.picking + " stream " + choice.id
+    #end if
+end sub
+
+sub onSaved(event as object)
+    if event.getData() >= 300 then
+        m.status.text = "Couldn't save that choice (" + event.getData().toStr() + ")."
+        return
+    end if
+    load()
 end sub
 
 sub onError(event as object)
@@ -74,8 +117,17 @@ sub onError(event as object)
 end sub
 
 sub onAction(event as object)
+    if m.picking <> invalid then
+        choice = m.choices[event.getData()]
+        if choice <> invalid then saveChoice(choice)
+        return
+    end if
     e = m.entries[event.getData()]
     if e = invalid then return
+    if e.pick <> invalid then
+        openPicker(e.pick)
+        return
+    end if
     if e.play = true then
         m.top.done = { push: "PlayerScreen", params: { ratingKey: m.item.ratingKey, title: m.item.title, duration: m.item.duration, offset: e.offset, itemType: m.item.type, showKey: m.item.showKey } }
     else if e.open <> invalid then
@@ -119,4 +171,13 @@ end function
 function pad2(n as integer) as string
     if n < 10 then return "0" + n.toStr()
     return n.toStr()
+end function
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "back" and m.picking <> invalid then
+        m.picking = invalid
+        showEntries(m.entries)
+        return true
+    end if
+    return false
 end function

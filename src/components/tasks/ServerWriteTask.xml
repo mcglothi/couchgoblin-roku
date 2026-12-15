@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One write to the chosen server (e.g. saving an audio or subtitle choice). -->
+<component name="ServerWriteTask" extends="Task">
+    <script type="text/brightscript" uri="ServerWriteTask.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Http.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Session.bs" />
+    <interface>
+        <field id="method" type="string" value="PUT" />
+        <field id="path" type="string" />
+        <field id="code" type="integer" />
+    </interface>
+</component>
