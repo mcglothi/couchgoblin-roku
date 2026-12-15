@@ -1,0 +1,19 @@
+' The signed-in session: the chosen server ({ name, uri, accessToken, clientIdentifier }) and URL helpers.
+namespace Session
+
+    function server() as dynamic
+        #if FIXTURES
+            return { name: "Fixture Server", uri: "http://fixture.invalid", accessToken: "fixture", clientIdentifier: "fixture" }
+        #end if
+        text = Store.read("server")
+        if text = invalid then return invalid
+        return ParseJson(text)
+    end function
+
+    ' A sized image URL for a Poster node (token in the query: Poster nodes can't send headers). Never log it.
+    function imageUrl(s as object, path as string, width as integer, height as integer) as string
+        if path = "" or s = invalid then return ""
+        return Plex.mediaUrl(s.uri, Plex.photoPath(path, width, height), s.accessToken)
+    end function
+
+end namespace

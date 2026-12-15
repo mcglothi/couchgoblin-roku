@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One item's metadata, plus its children for a show (seasons) or a season (episodes). -->
+<component name="DetailsTask" extends="Task">
+    <script type="text/brightscript" uri="DetailsTask.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Http.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Session.bs" />
+    <interface>
+        <field id="ratingKey" type="string" />
+        <!-- { item, children: [item], art, poster } with image URLs already sized -->
+        <field id="result" type="assocarray" />
+        <field id="error" type="string" />
+    </interface>
+</component>

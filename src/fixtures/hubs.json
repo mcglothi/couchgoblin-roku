@@ -1,10 +1,121 @@
-{"MediaContainer":{"size":4,"Hub":[
- {"hubKey":"/library/metadata/101,201","key":"/hubs/home/continueWatching","title":"Continue Watching","type":"mixed","hubIdentifier":"home.continue","size":2,"more":false,"Metadata":[
-  {"ratingKey":"101","key":"/library/metadata/101","type":"movie","title":"Sample Movie One","year":1999,"summary":"A placeholder movie used by the fixture mode.","thumb":"/library/metadata/101/thumb/1","art":"/library/metadata/101/art/1","duration":5400000,"viewOffset":1800000,"contentRating":"PG-13","audienceRating":7.9},
-  {"ratingKey":"201","key":"/library/metadata/201","type":"episode","title":"The Pilot","grandparentTitle":"Sample Show","grandparentRatingKey":"200","parentRatingKey":"210","index":1,"parentIndex":1,"thumb":"/library/metadata/201/thumb/1","grandparentThumb":"/library/metadata/200/thumb/1","art":"/library/metadata/200/art/1","duration":2700000,"viewOffset":600000,"summary":"Episode one."}]},
- {"key":"/hubs/home/recentlyAdded?type=1","title":"Recently Added Movies","type":"movie","hubIdentifier":"home.movies.recent","size":2,"more":true,"Metadata":[
-  {"ratingKey":"102","key":"/library/metadata/102","type":"movie","title":"Sample Movie Two","year":2021,"thumb":"/library/metadata/102/thumb/1","art":"/library/metadata/102/art/1","duration":6600000,"viewCount":1},
-  {"ratingKey":"101","key":"/library/metadata/101","type":"movie","title":"Sample Movie One","year":1999,"thumb":"/library/metadata/101/thumb/1","duration":5400000,"viewOffset":1800000}]},
- {"key":"/hubs/home/recentlyAdded?type=8","title":"Recently Added Music","type":"album","hubIdentifier":"home.music.recent","size":0},
- {"key":"/playlists","title":"Playlists","type":"playlist","hubIdentifier":"home.playlists","size":1,"Metadata":[{"ratingKey":"900","type":"playlist","title":"A Playlist"}]}
-]}}
+{
+ "MediaContainer": {
+  "size": 4,
+  "Hub": [
+   {
+    "hubKey": "/library/metadata/101,201",
+    "key": "/hubs/home/continueWatching",
+    "title": "Continue Watching",
+    "type": "mixed",
+    "hubIdentifier": "home.continue",
+    "size": 2,
+    "more": false,
+    "Metadata": [
+     {
+      "ratingKey": "101",
+      "key": "/library/metadata/101",
+      "type": "movie",
+      "title": "Sample Movie One",
+      "year": 1999,
+      "summary": "A placeholder movie used by the fixture mode.",
+      "thumb": "/library/metadata/101/thumb/1",
+      "art": "/library/metadata/101/art/1",
+      "duration": 5400000,
+      "viewOffset": 1800000,
+      "contentRating": "PG-13",
+      "audienceRating": 7.9
+     },
+     {
+      "ratingKey": "201",
+      "key": "/library/metadata/201",
+      "type": "episode",
+      "title": "The Pilot",
+      "grandparentTitle": "Sample Show",
+      "grandparentRatingKey": "200",
+      "parentRatingKey": "210",
+      "index": 1,
+      "parentIndex": 1,
+      "thumb": "/library/metadata/201/thumb/1",
+      "grandparentThumb": "/library/metadata/200/thumb/1",
+      "art": "/library/metadata/200/art/1",
+      "duration": 2700000,
+      "viewOffset": 600000,
+      "summary": "Episode one."
+     }
+    ]
+   },
+   {
+    "key": "/hubs/home/recentlyAdded?type=1",
+    "title": "Recently Added Movies",
+    "type": "movie",
+    "hubIdentifier": "home.movies.recent",
+    "size": 2,
+    "more": true,
+    "Metadata": [
+     {
+      "ratingKey": "102",
+      "key": "/library/metadata/102",
+      "type": "movie",
+      "title": "Sample Movie Two",
+      "year": 2021,
+      "thumb": "/library/metadata/102/thumb/1",
+      "art": "/library/metadata/102/art/1",
+      "duration": 6600000,
+      "viewCount": 1
+     },
+     {
+      "ratingKey": "101",
+      "key": "/library/metadata/101",
+      "type": "movie",
+      "title": "Sample Movie One",
+      "year": 1999,
+      "thumb": "/library/metadata/101/thumb/1",
+      "duration": 5400000,
+      "viewOffset": 1800000
+     }
+    ]
+   },
+   {
+    "key": "/hubs/home/recentlyAdded?type=2",
+    "title": "Recently Added TV",
+    "type": "mixed",
+    "hubIdentifier": "home.television.recent",
+    "size": 1,
+    "Metadata": [
+     {
+      "ratingKey": "200",
+      "key": "/library/metadata/200/children",
+      "type": "show",
+      "title": "Sample Show",
+      "year": 2018,
+      "thumb": "/library/metadata/200/thumb/1",
+      "art": "/library/metadata/200/art/1",
+      "leafCount": 5,
+      "viewedLeafCount": 1
+     }
+    ]
+   },
+   {
+    "key": "/hubs/home/recentlyAdded?type=8",
+    "title": "Recently Added Music",
+    "type": "album",
+    "hubIdentifier": "home.music.recent",
+    "size": 0
+   },
+   {
+    "key": "/playlists",
+    "title": "Playlists",
+    "type": "playlist",
+    "hubIdentifier": "home.playlists",
+    "size": 1,
+    "Metadata": [
+     {
+      "ratingKey": "900",
+      "type": "playlist",
+      "title": "A Playlist"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,18 @@
+{
+    "extends": "bsconfig.json",
+    "files": [
+        "manifest",
+        "source/**/*",
+        "components/**/*",
+        "images/**/*",
+        "fixtures/**/*"
+    ],
+    "stagingDir": "build/staging-sim",
+    "manifest": {
+        "bs_const": {
+            "DEBUG": true,
+            "FIXTURES": true
+        }
+    },
+    "outFile": "out/couchgoblin-sim.zip"
+}

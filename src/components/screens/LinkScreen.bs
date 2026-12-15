@@ -21,7 +21,7 @@ sub onToken(event as object)
     if token = invalid or token = "" then return
     Store.write("authToken", token)
     m.status.text = "Signed in."
-    m.top.done = { next: "ServersScreen" }
+    m.top.done = { reset: "ServersScreen" }
 end sub
 
 sub onError(event as object)

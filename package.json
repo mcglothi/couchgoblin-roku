@@ -5,7 +5,7 @@
   "scripts": {
     "build": "bsc",
     "test": "scripts/test.sh",
-    "sim": "bsc && brs-cli out/couchgoblin-roku.zip",
+    "sim": "bsc --project bsconfig.sim.json && brs-cli out/couchgoblin-sim.zip",
     "deploy": "scripts/deploy.sh"
   },
   "license": "GPL-3.0-or-later",

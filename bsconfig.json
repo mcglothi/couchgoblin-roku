@@ -1,8 +1,14 @@
 {
     "rootDir": "src",
-    "files": ["manifest", "source/**/*", "components/**/*", "images/**/*"],
+    "files": [
+        "manifest",
+        "source/**/*",
+        "components/**/*",
+        "images/**/*"
+    ],
     "stagingDir": "build/staging",
     "retainStagingDir": true,
     "sourceMap": false,
-    "diagnosticFilters": []
+    "diagnosticFilters": [],
+    "outFile": "out/couchgoblin-roku.zip"
 }

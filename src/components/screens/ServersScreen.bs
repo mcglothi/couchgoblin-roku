@@ -35,13 +35,15 @@ sub onServers(event as object)
 end sub
 
 sub onSelected(event as object)
+    if m.servers = invalid then return
     s = m.servers[event.getData()]
+    if s = invalid then return
     if s.uri = "" then
         m.status.text = s.name + " didn't answer on any of its addresses."
         return
     end if
     Store.write("server", FormatJson(s))
-    m.top.done = { next: "LibrariesScreen" }
+    m.top.done = { reset: "HomeScreen" }
 end sub
 
 sub onError(event as object)
@@ -50,5 +52,5 @@ end sub
 
 sub onSignedOut()
     Store.remove("authToken")
-    m.top.done = { next: "LinkScreen" }
+    m.top.done = { reset: "LinkScreen" }
 end sub

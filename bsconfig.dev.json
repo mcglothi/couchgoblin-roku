@@ -1,0 +1,11 @@
+{
+    "extends": "bsconfig.json",
+    "stagingDir": "build/staging-dev",
+    "manifest": {
+        "bs_const": {
+            "DEBUG": true,
+            "FIXTURES": false
+        }
+    },
+    "outFile": "out/couchgoblin-dev.zip"
+}

@@ -1,0 +1,58 @@
+sub init()
+    m.rows = m.top.findNode("rows")
+    m.status = m.top.findNode("status")
+    m.rows.observeField("rowItemSelected", "onSelected")
+    m.top.observeField("focusedChild", "onFocus")
+    m.top.observeField("resumed", "load")
+    m.top.findNode("server").text = Session.server().name
+    load()
+end sub
+
+' (Re)load the hubs: on open, and when returning from a details or player screen (progress may have changed).
+sub load()
+    m.task = CreateObject("roSGNode", "HubsTask")
+    m.task.observeField("content", "onContent")
+    m.task.observeField("error", "onError")
+    m.task.control = "run"
+end sub
+
+sub onFocus()
+    if m.top.hasFocus() then m.rows.setFocus(true)
+end sub
+
+sub onContent(event as object)
+    content = event.getData()
+    focus = m.rows.rowItemFocused
+    m.rows.content = content
+    if content.getChildCount() = 0 then
+        m.status.text = "Nothing here yet. Add something to your Plex server."
+        return
+    end if
+    m.status.text = ""
+    ' Keep the user's place when the rows are rebuilt.
+    if type(focus) = "roArray" and focus.count() = 2 and focus[0] < content.getChildCount() then
+        m.rows.jumpToRowItem = focus
+    end if
+    m.rows.setFocus(true)
+end sub
+
+sub onError(event as object)
+    m.status.text = "Couldn't load Home: " + event.getData()
+end sub
+
+sub onSelected(event as object)
+    at = event.getData()
+    item = m.rows.content.getChild(at[0]).getChild(at[1])
+    #if DEBUG
+        print "[home] open " + item.itemType + " " + item.ratingKey
+    #end if
+    m.top.done = { push: "DetailsScreen", params: { ratingKey: item.ratingKey } }
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "options" then
+        m.top.done = { push: "LibrariesScreen", params: {} }
+        return true
+    end if
+    return false
+end function

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home: the server's hubs (Continue Watching, On Deck, Recently Added, ...) as poster rows. -->
+<component name="HomeScreen" extends="Group">
+    <script type="text/brightscript" uri="HomeScreen.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Session.bs" />
+    <interface>
+        <field id="done" type="assocarray" />
+        <field id="params" type="assocarray" />
+        <field id="resumed" type="boolean" alwaysNotify="true" />
+    </interface>
+    <children>
+        <Label id="brand" text="CouchGoblin" translation="[96,48]" color="0xF5A623FF">
+            <Font role="font" uri="font:BoldSystemFontFile" size="40" />
+        </Label>
+        <Label id="server" translation="[96,100]" color="0x8A8178FF">
+            <Font role="font" uri="font:SystemFontFile" size="26" />
+        </Label>
+        <Label id="hint" text="*  Libraries and account" translation="[1400,64]" width="424" horizAlign="right" color="0x8A8178FF">
+            <Font role="font" uri="font:SystemFontFile" size="24" />
+        </Label>
+        <Label id="status" text="Loading…" translation="[96,200]" color="0x8A8178FF">
+            <Font role="font" uri="font:SystemFontFile" size="32" />
+        </Label>
+        <RowList id="rows" translation="[96,170]" itemComponentName="PosterItem"
+            numRows="2" itemSize="[1824,500]" rowItemSize="[[240,430]]" rowItemSpacing="[[28,0]]" itemSpacing="[0,40]"
+            rowLabelOffset="[[0,12]]" rowLabelColor="0xF5F0E8FF" showRowLabel="[true]" showRowCounter="[true]"
+            focusBitmapUri="pkg:/images/focus_frame.9.png" rowFocusAnimationStyle="floatingFocus" vertFocusAnimationStyle="fixedFocusWrap" />
+    </children>
+</component>

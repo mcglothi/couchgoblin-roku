@@ -1,7 +1,7 @@
 ' Hub, metadata and children parsing against the fixtures in src/fixtures.
 sub testItems()
     rows = Plex_parseHubs(fixture("hubs"))
-    check("only non-empty video hubs kept", rows.count() = 2)
+    check("only non-empty video hubs kept", rows.count() = 3)
     check("hub title", rows[0].title = "Continue Watching")
     check("hub items", rows[0].items.count() = 2)
     check("more flag", rows[1].more = true)
@@ -40,4 +40,14 @@ sub testItems()
     check("duration hours", Plex_formatDuration(7200000) = "2 h")
     check("photo path encodes url", Plex_photoPath("/library/metadata/1/thumb/9", 300, 450) = "/photo/:/transcode?width=300&height=450&minSize=1&upscale=1&url=%2Flibrary%2Fmetadata%2F1%2Fthumb%2F9")
     check("photo path empty", Plex_photoPath("", 1, 1) = "")
+
+    dev = { clientId: "cid", version: "0.1.1", model: "4230X", osVersion: "9.4.0", friendlyName: "CouchGoblin (Den)" }
+    sp = Plex_streamPath("101", "sess1", dev)
+    check("stream is hls start", Left(sp, 45) = "/video/:/transcode/universal/start.m3u8?path=")
+    check("stream path encoded", Instr(1, sp, "path=%2Flibrary%2Fmetadata%2F101&") > 0)
+    check("stream session twice", Instr(1, sp, "&session=sess1&X-Plex-Session-Identifier=sess1") > 0)
+    check("stream has client id", Instr(1, sp, "X-Plex-Client-Identifier=cid") > 0)
+    check("stream has no token", Instr(1, sp, "X-Plex-Token") = 0)
+    check("timeline", Plex_timelinePath("101", "paused", 5000, 9000) = "/:/timeline?ratingKey=101&key=%2Flibrary%2Fmetadata%2F101&state=paused&time=5000&duration=9000&playbackTime=5000")
+    check("stop", Plex_stopTranscodePath("sess1") = "/video/:/transcode/universal/stop?session=sess1")
 end sub

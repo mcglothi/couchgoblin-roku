@@ -1,0 +1,88 @@
+sub init()
+    m.video = m.top.findNode("video")
+    m.status = m.top.findNode("status")
+    m.video.observeField("state", "onState")
+    m.video.observeField("position", "onPosition")
+    m.top.observeField("focusedChild", "onFocus")
+    m.lastReportAt = -1
+    m.finished = false
+    m.startOffset = 0
+end sub
+
+sub onFocus()
+    if m.top.hasFocus() then m.video.setFocus(true)
+end sub
+
+sub onParams()
+    p = m.top.params
+    m.startOffset = p.offset
+    s = Session.server()
+    dev = DeviceInfo.get()
+    m.sessionId = LCase(CreateObject("roDeviceInfo").GetRandomUUID())
+    m.timeline = CreateObject("roSGNode", "TimelineTask")
+    m.timeline.ratingKey = p.ratingKey
+    m.timeline.sessionId = m.sessionId
+    m.timeline.duration = p.duration
+    m.timeline.control = "run"
+
+    content = CreateObject("roSGNode", "ContentNode")
+    content.url = Plex.mediaUrl(s.uri, Plex.streamPath(p.ratingKey, m.sessionId, dev), s.accessToken)
+    content.streamFormat = "hls"
+    content.title = p.title
+    if p.offset > 0 then content.PlayStart = Int(p.offset / 1000)
+    m.video.content = content
+    m.video.control = "play"
+    m.video.setFocus(true)
+    #if DEBUG
+        print "[player] start " + p.ratingKey + " at " + Int(p.offset / 1000).toStr() + "s"
+    #end if
+end sub
+
+sub onState(event as object)
+    state = event.getData()
+    #if DEBUG
+        print "[player] state " + state
+    #end if
+    if state = "playing" or state = "paused" or state = "buffering" then
+        report(state)
+    else if state = "finished" then
+        finish()
+    else if state = "error" then
+        m.status.text = "Playback failed: " + m.video.errorMsg + " (" + m.video.errorCode.toStr() + ")"
+        report("stopped")
+    end if
+end sub
+
+' A progress report every 10 s while playing.
+sub onPosition(event as object)
+    pos10 = Int(event.getData() / 10)
+    if m.video.state = "playing" and pos10 <> m.lastReportAt then
+        m.lastReportAt = pos10
+        report("playing")
+    end if
+end sub
+
+' The position to report: the player's, once it has moved; before that the resume point we started from, so backing
+' out before the first frame never resets the server's progress to 0.
+sub report(state as string)
+    if m.timeline = invalid then return
+    timeMs = Int(m.video.position * 1000)
+    if timeMs <= 0 then timeMs = m.startOffset
+    m.timeline.report = { state: state, timeMs: timeMs }
+end sub
+
+sub finish()
+    if m.finished then return
+    m.finished = true
+    report("stopped")
+    m.video.control = "stop"
+    m.top.done = { pop: true }
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "back" then
+        finish()
+        return true
+    end if
+    return false
+end function

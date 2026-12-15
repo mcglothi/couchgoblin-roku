@@ -1,0 +1,27 @@
+sub init()
+    m.poster = m.top.findNode("poster")
+    m.fallback = m.top.findNode("fallback")
+    m.bar = m.top.findNode("bar")
+    m.barBg = m.top.findNode("barBg")
+end sub
+
+sub onContent()
+    c = m.top.itemContent
+    if c = invalid then return
+    m.poster.uri = c.HDPosterUrl
+    m.fallback.text = c.title
+    m.top.findNode("title").text = c.title
+    m.top.findNode("label").text = c.shortDescriptionLine1
+    p = 0
+    if c.hasField("progress") then p = c.progress
+    m.bar.width = Int(240 * p)
+    m.bar.visible = p > 0
+    m.barBg.visible = p > 0
+    m.top.findNode("watched").visible = c.hasField("watched") and c.watched = true
+end sub
+
+sub onFocusPercent()
+    ' Lift the focused card's title to full brightness.
+    f = m.top.focusPercent
+    m.top.findNode("title").opacity = 0.7 + 0.3 * f
+end sub

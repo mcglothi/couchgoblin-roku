@@ -1,0 +1,25 @@
+sub init()
+    m.top.functionName = "work"
+end sub
+
+sub work()
+    s = Session.server()
+    headers = Plex.headers(DeviceInfo.get(), s.accessToken)
+    res = Http.get(s.uri + Plex.metadataPath(m.top.ratingKey), headers)
+    item = Plex.parseMetadata(res.json)
+    if res.code <> 200 or item = invalid then
+        m.top.error = "Server answered " + res.code.toStr() + "."
+        return
+    end if
+    children = []
+    if item.type = "show" or item.type = "season" then
+        kids = Http.get(s.uri + Plex.childrenPath(item.ratingKey), headers)
+        if kids.code = 200 then children = Plex.parseChildren(kids.json)
+    end if
+    m.top.result = {
+        item: item
+        children: children
+        art: Session.imageUrl(s, item.art, 1920, 1080)
+        poster: Session.imageUrl(s, item.poster, 360, 540)
+    }
+end sub

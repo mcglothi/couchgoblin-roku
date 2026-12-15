@@ -1,0 +1,122 @@
+sub init()
+    m.actions = m.top.findNode("actions")
+    m.status = m.top.findNode("status")
+    m.actions.observeField("itemSelected", "onAction")
+    m.top.observeField("focusedChild", "onFocus")
+    m.top.observeField("resumed", "load")
+    m.entries = []
+end sub
+
+sub onParams()
+    load()
+end sub
+
+sub load()
+    p = m.top.params
+    if p = invalid or p.ratingKey = invalid then return
+    m.task = CreateObject("roSGNode", "DetailsTask")
+    m.task.ratingKey = p.ratingKey
+    m.task.observeField("result", "onResult")
+    m.task.observeField("error", "onError")
+    m.task.control = "run"
+end sub
+
+sub onFocus()
+    if m.top.hasFocus() then m.actions.setFocus(true)
+end sub
+
+sub onResult(event as object)
+    r = event.getData()
+    item = r.item
+    m.item = item
+    m.top.findNode("art").uri = r.art
+    m.top.findNode("poster").uri = r.poster
+    m.top.findNode("title").text = item.title
+    m.top.findNode("eyebrow").text = eyebrow(item)
+    m.top.findNode("facts").text = facts(item)
+    m.top.findNode("summary").text = item.summary
+    m.status.text = ""
+
+    ' Action rows: for playable items Resume/Play; for shows and seasons, their children.
+    m.entries = []
+    if item.type = "movie" or item.type = "episode" or item.type = "clip" then
+        if item.viewOffset > 0 then m.entries.push({ label: "Resume from " + clock(item.viewOffset), play: true, offset: item.viewOffset })
+        startLabel = "Play"
+        if item.viewOffset > 0 then startLabel = "Play from the beginning"
+        m.entries.push({ label: startLabel, play: true, offset: 0 })
+    else
+        for each c in r.children
+            label = c.title
+            if c.type = "episode" then
+                label = "E" + c.index.toStr() + "  " + c.title + "   " + Plex.formatDuration(c.duration)
+                if c.viewCount > 0 and c.viewOffset = 0 then label = label + "   ✓"
+                if c.viewOffset > 0 then label = label + "   ◐"
+            else if c.leafCount > 0 then
+                label = label + "   (" + c.viewedLeafCount.toStr() + "/" + c.leafCount.toStr() + " watched)"
+            end if
+            m.entries.push({ label: label, open: c.ratingKey })
+        end for
+        if m.entries.count() = 0 then m.status.text = "Nothing in here yet."
+    end if
+    content = CreateObject("roSGNode", "ContentNode")
+    for each e in m.entries
+        content.createChild("ContentNode").title = e.label
+    end for
+    m.actions.content = content
+    m.actions.setFocus(true)
+    #if DEBUG
+        print "[details] " + item.type + " " + item.ratingKey + ": " + m.entries.count().toStr() + " actions"
+    #end if
+end sub
+
+sub onError(event as object)
+    m.status.text = "Couldn't load this: " + event.getData() + "  Press Back to return."
+end sub
+
+sub onAction(event as object)
+    e = m.entries[event.getData()]
+    if e = invalid then return
+    if e.play = true then
+        m.top.done = { push: "PlayerScreen", params: { ratingKey: m.item.ratingKey, title: m.item.title, duration: m.item.duration, offset: e.offset } }
+    else if e.open <> invalid then
+        m.top.done = { push: "DetailsScreen", params: { ratingKey: e.open } }
+    end if
+end sub
+
+function eyebrow(item as object) as string
+    if item.type = "episode" then return item.showTitle + "  ·  Season " + item.parentIndex.toStr() + ", Episode " + item.index.toStr()
+    if item.type = "season" then return "Season " + item.index.toStr()
+    return ""
+end function
+
+function facts(item as object) as string
+    parts = []
+    if item.year > 0 then parts.push(item.year.toStr())
+    if item.contentRating <> "" then parts.push(item.contentRating)
+    if item.duration > 0 then parts.push(Plex.formatDuration(item.duration))
+    if item.rating > 0 then parts.push("★ " + Str(Int(item.rating * 10) / 10).trim())
+    if item.videoResolution <> "" then parts.push(UCase(item.videoResolution) + resolutionSuffix(item.videoResolution))
+    if item.genres.count() > 0 then parts.push(item.genres.join(", "))
+    return parts.join("   ·   ")
+end function
+
+function resolutionSuffix(res as string) as string
+    if res = "4k" then return ""
+    if res = "sd" then return ""
+    return "p"
+end function
+
+' 1:05:30 / 12:04
+function clock(ms as integer) as string
+    secs = Int(ms / 1000)
+    h = Int(secs / 3600)
+    mm = Int((secs MOD 3600) / 60)
+    ss = secs MOD 60
+    if h > 0 then return h.toStr() + ":" + pad2(mm) + ":" + pad2(ss)
+    return mm.toStr() + ":" + pad2(ss)
+end function
+
+function pad2(n as integer) as string
+    if n < 10 then return "0" + n.toStr()
+    return n.toStr()
+end function

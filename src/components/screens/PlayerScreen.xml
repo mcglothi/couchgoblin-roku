@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full-screen playback through the server's universal transcoder (HLS), resuming at params.offset. Reports
+     progress every 10 s and on every state change; Back or the end of the video stops and returns. -->
+<component name="PlayerScreen" extends="Group">
+    <script type="text/brightscript" uri="PlayerScreen.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Session.bs" />
+    <interface>
+        <field id="done" type="assocarray" />
+        <field id="params" type="assocarray" onChange="onParams" />
+    </interface>
+    <children>
+        <Rectangle width="1920" height="1080" color="0x000000FF" />
+        <Video id="video" width="1920" height="1080" enableUI="true" notificationInterval="1" />
+        <Label id="status" translation="[96,980]" color="0xC8BFB3FF">
+            <Font role="font" uri="font:SystemFontFile" size="28" />
+        </Label>
+    </children>
+</component>

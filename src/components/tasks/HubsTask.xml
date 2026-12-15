@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loads the server's home hubs and builds the whole RowList content tree in one go (cheap on old Rokus). -->
+<component name="HubsTask" extends="Task">
+    <script type="text/brightscript" uri="HubsTask.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Http.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Session.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Content.bs" />
+    <interface>
+        <field id="content" type="node" />
+        <field id="error" type="string" />
+    </interface>
+</component>
