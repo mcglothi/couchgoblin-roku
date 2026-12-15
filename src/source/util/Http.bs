@@ -56,6 +56,10 @@ namespace Http
         name = ""
         if Right(path, 5) = "/hubs" then
             name = "hubs"
+        else if path = "http://fixture.invalid/library/sections" then
+            name = "sections"
+        else if Instr(1, path, "/library/sections/1/all") > 0 then
+            name = "library_1_all"
         else
             re = CreateObject("roRegex", "/library/metadata/(\d+)(/children)?$", "")
             parts = re.Match(path)

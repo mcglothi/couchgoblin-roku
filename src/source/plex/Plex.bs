@@ -292,6 +292,19 @@ namespace Plex
         return "/video/:/transcode/universal/stop?session=" + sessionId
     end function
 
+    ' One page of a library section, sorted by title. Paging via the container start/size query parameters.
+    function sectionItemsPath(sectionKey as string, start as integer, size as integer) as string
+        return "/library/sections/" + sectionKey + "/all?sort=titleSort&X-Plex-Container-Start=" + start.toStr() + "&X-Plex-Container-Size=" + size.toStr()
+    end function
+
+    ' A paged container's total item count (falls back to its own size).
+    function totalSize(json as dynamic) as integer
+        mc = Plex.container(json)
+        if mc = invalid then return 0
+        if mc.totalSize <> invalid then return Plex.toInt(mc.totalSize)
+        return Plex.toInt(mc.size)
+    end function
+
     function toStr(v as dynamic) as string
         if v = invalid then return ""
         t = type(v)

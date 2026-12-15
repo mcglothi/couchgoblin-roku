@@ -1,0 +1,19 @@
+sub init()
+    m.top.functionName = "work"
+end sub
+
+sub work()
+    s = Session.server()
+    res = Http.get(s.uri + Plex.sectionItemsPath(m.top.sectionKey, m.top.start, m.top.size), Plex.headers(DeviceInfo.get(), s.accessToken), 20000)
+    if res.code <> 200 then
+        m.top.error = "Server answered " + res.code.toStr() + "."
+        return
+    end if
+    nodes = []
+    for each item in Plex.parseChildren(res.json)
+        n = CreateObject("roSGNode", "ContentNode")
+        Content.posterNode(n, item, s)
+        nodes.push(n)
+    end for
+    m.top.page = { nodes: nodes, total: Plex.totalSize(res.json) }
+end sub

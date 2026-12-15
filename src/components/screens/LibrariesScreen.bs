@@ -43,7 +43,8 @@ sub onSelected(event as object)
     i = event.getData()
     n = m.sections.count()
     if i < n then
-        m.status.text = "Library browsing is coming next."
+        sec = m.sections[i]
+        m.top.done = { push: "LibraryScreen", params: { key: sec.key, title: sec.title } }
     else if i = n then
         Store.remove("server")
         m.top.done = { reset: "ServersScreen" }
