@@ -1,9 +1,12 @@
 sub init()
     m.list = m.top.findNode("list")
     m.status = m.top.findNode("status")
+    m.list.observeField("itemSelected", "onSelected")
     m.top.observeField("focusedChild", "onFocus")
-    server = ParseJson(Store.read("server"))
+    server = Session.server()
     m.top.findNode("title").text = server.name
+    m.sections = []
+    showList()
     m.task = CreateObject("roSGNode", "SectionsTask")
     m.task.server = server
     m.task.observeField("sections", "onSections")
@@ -15,14 +18,23 @@ sub onFocus()
     if m.top.hasFocus() then m.list.setFocus(true)
 end sub
 
-sub onSections(event as object)
+sub showList()
     content = CreateObject("roSGNode", "ContentNode")
-    for each s in event.getData()
-        item = content.createChild("ContentNode")
-        item.title = s.title
+    content.createChild("ContentNode").title = "Search"
+    for each s in m.sections
+        content.createChild("ContentNode").title = s.title
     end for
+    content.createChild("ContentNode").title = "Settings"
+    content.createChild("ContentNode").title = "Switch profile"
+    content.createChild("ContentNode").title = "Change server"
+    content.createChild("ContentNode").title = "Sign out"
     m.list.content = content
+end sub
+
+sub onSections(event as object)
+    m.sections = event.getData()
     m.status.text = ""
+    showList()
     m.list.setFocus(true)
 end sub
 
@@ -30,17 +42,28 @@ sub onError(event as object)
     m.status.text = "Couldn't load libraries: " + event.getData()
 end sub
 
-function onKeyEvent(key as string, press as boolean) as boolean
-    if not press then return false
-    if key = "back" then
-        Store.remove("server")
-        m.top.done = { next: "ServersScreen" }
-        return true
-    else if key = "options" then
-        Store.remove("server")
-        Store.remove("authToken")
-        m.top.done = { next: "LinkScreen" }
-        return true
+sub onSelected(event as object)
+    i = event.getData() - 1
+    n = m.sections.count()
+    if i < 0 then
+        m.top.done = { push: "SearchScreen", params: {} }
+        return
     end if
-    return false
-end function
+    if i < n then
+        sec = m.sections[i]
+        m.top.done = { push: "LibraryScreen", params: { key: sec.key, title: sec.title } }
+    else if i = n then
+        m.top.done = { push: "SettingsScreen", params: {} }
+    else if i = n + 1 then
+        m.top.done = { push: "UsersScreen", params: { auto: false } }
+    else if i = n + 2 then
+        Store.remove("server")
+        Store.remove("preferredServer")
+        m.top.done = { reset: "ServersScreen" }
+    else
+        for each k in ["server", "authToken", "accountToken", "preferredServer", "homeUser"]
+            Store.remove(k)
+        end for
+        m.top.done = { reset: "LinkScreen" }
+    end if
+end sub

@@ -19,9 +19,13 @@ end sub
 sub onToken(event as object)
     token = event.getData()
     if token = invalid or token = "" then return
+    ' The account's own token lists and switches Plex Home profiles; authToken is the active profile's (the same until
+    ' a profile switch) and is used for servers.
+    Store.write("accountToken", token)
     Store.write("authToken", token)
+    Store.remove("homeUser")
     m.status.text = "Signed in."
-    m.top.done = { next: "ServersScreen" }
+    m.top.done = { reset: "UsersScreen", params: { auto: true } }
 end sub
 
 sub onError(event as object)

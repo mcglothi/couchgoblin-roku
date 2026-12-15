@@ -1,0 +1,66 @@
+sub init()
+    m.grid = m.top.findNode("grid")
+    m.status = m.top.findNode("status")
+    m.grid.observeField("itemSelected", "onSelected")
+    m.grid.observeField("itemFocused", "onFocused")
+    m.top.observeField("focusedChild", "onFocus")
+    m.content = CreateObject("roSGNode", "ContentNode")
+    m.grid.content = m.content
+    m.total = -1
+    m.loading = false
+end sub
+
+sub onParams()
+    m.top.findNode("title").text = m.top.params.title
+    loadMore()
+end sub
+
+sub onFocus()
+    if m.top.hasFocus() then m.grid.setFocus(true)
+end sub
+
+' Next page, unless one is in flight or everything is loaded.
+sub loadMore()
+    loaded = m.content.getChildCount()
+    if m.loading or (m.total >= 0 and loaded >= m.total) then return
+    m.loading = true
+    m.task = CreateObject("roSGNode", "LibraryTask")
+    m.task.sectionKey = m.top.params.key
+    m.task.start = loaded
+    m.task.observeField("page", "onPage")
+    m.task.observeField("error", "onError")
+    m.task.control = "run"
+end sub
+
+sub onPage(event as object)
+    page = event.getData()
+    m.total = page.total
+    m.content.appendChildren(page.nodes)
+    m.loading = false
+    m.top.findNode("count").text = m.total.toStr() + " items"
+    if m.total = 0 then
+        m.status.text = "This library is empty."
+    else
+        m.status.text = ""
+    end if
+    if m.content.getChildCount() = page.nodes.count() then m.grid.setFocus(true)
+    #if DEBUG
+        print "[library] " + m.content.getChildCount().toStr() + " of " + m.total.toStr()
+    #end if
+end sub
+
+sub onError(event as object)
+    m.loading = false
+    m.status.text = "Couldn't load this library: " + event.getData()
+end sub
+
+' Within two rows of the loaded end: fetch the next page.
+sub onFocused(event as object)
+    if event.getData() >= m.content.getChildCount() - 12 then loadMore()
+end sub
+
+sub onSelected(event as object)
+    item = m.content.getChild(event.getData())
+    if item = invalid then return
+    m.top.done = { push: "DetailsScreen", params: { ratingKey: item.ratingKey } }
+end sub

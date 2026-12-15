@@ -1,0 +1,183 @@
+sub init()
+    m.picking = invalid
+    m.actions = m.top.findNode("actions")
+    m.status = m.top.findNode("status")
+    m.actions.observeField("itemSelected", "onAction")
+    m.top.observeField("focusedChild", "onFocus")
+    m.top.observeField("resumed", "load")
+    m.entries = []
+end sub
+
+sub onParams()
+    load()
+end sub
+
+sub load()
+    p = m.top.params
+    if p = invalid or p.ratingKey = invalid then return
+    m.task = CreateObject("roSGNode", "DetailsTask")
+    m.task.ratingKey = p.ratingKey
+    m.task.observeField("result", "onResult")
+    m.task.observeField("error", "onError")
+    m.task.control = "run"
+end sub
+
+sub onFocus()
+    if m.top.hasFocus() then m.actions.setFocus(true)
+end sub
+
+sub onResult(event as object)
+    r = event.getData()
+    item = r.item
+    m.item = item
+    m.top.findNode("art").uri = r.art
+    m.top.findNode("poster").uri = r.poster
+    m.top.findNode("title").text = item.title
+    m.top.findNode("eyebrow").text = eyebrow(item)
+    m.top.findNode("facts").text = facts(item)
+    m.top.findNode("summary").text = item.summary
+    m.status.text = ""
+
+    ' Action rows: for playable items Resume/Play; for shows and seasons, their children.
+    m.entries = []
+    if item.type = "movie" or item.type = "episode" or item.type = "clip" then
+        if item.viewOffset > 0 then m.entries.push({ label: "Resume from " + clock(item.viewOffset), play: true, offset: item.viewOffset })
+        startLabel = "Play"
+        if item.viewOffset > 0 then startLabel = "Play from the beginning"
+        m.entries.push({ label: startLabel, play: true, offset: 0 })
+        if item.audioStreams.count() > 1 then m.entries.push({ label: "Audio: " + Plex.selectedStreamTitle(item.audioStreams, "Default"), pick: "audio" })
+        if item.subtitleStreams.count() > 0 then m.entries.push({ label: "Subtitles: " + Plex.selectedStreamTitle(item.subtitleStreams, "Off"), pick: "subtitle" })
+    else
+        for each c in r.children
+            label = c.title
+            if c.type = "episode" then
+                label = "E" + c.index.toStr() + "  " + c.title + "   " + Plex.formatDuration(c.duration)
+                if c.viewCount > 0 and c.viewOffset = 0 then label = label + "   ✓"
+                if c.viewOffset > 0 then label = label + "   ◐"
+            else if c.leafCount > 0 then
+                label = label + "   (" + c.viewedLeafCount.toStr() + "/" + c.leafCount.toStr() + " watched)"
+            end if
+            m.entries.push({ label: label, open: c.ratingKey })
+        end for
+        if m.entries.count() = 0 then m.status.text = "Nothing in here yet."
+    end if
+    m.picking = invalid
+    showEntries(m.entries)
+    #if DEBUG
+        print "[details] " + item.type + " " + item.ratingKey + ": " + m.entries.count().toStr() + " actions"
+    #end if
+end sub
+
+sub showEntries(entries as object)
+    content = CreateObject("roSGNode", "ContentNode")
+    for each e in entries
+        content.createChild("ContentNode").title = e.label
+    end for
+    m.actions.content = content
+    m.actions.jumpToItem = 0
+    m.actions.setFocus(true)
+end sub
+
+' The audio or subtitle choices, in place of the actions; Back returns to the actions.
+sub openPicker(kind as string)
+    m.picking = kind
+    streams = m.item.audioStreams
+    if kind = "subtitle" then streams = m.item.subtitleStreams
+    m.choices = []
+    if kind = "subtitle" then m.choices.push({ label: "Off", id: "0" })
+    for each st in streams
+        label = st.title
+        if st.selected then label = label + "   ✓"
+        m.choices.push({ label: label, id: st.id })
+    end for
+    showEntries(m.choices)
+end sub
+
+sub saveChoice(choice as object)
+    m.status.text = "Saving…"
+    m.write = CreateObject("roSGNode", "ServerWriteTask")
+    m.write.path = Plex.streamSelectionPath(m.item.partId, m.picking, choice.id)
+    m.write.observeField("code", "onSaved")
+    m.write.control = "run"
+    #if DEBUG
+        print "[details] set " + m.picking + " stream " + choice.id
+    #end if
+end sub
+
+sub onSaved(event as object)
+    if event.getData() >= 300 then
+        m.status.text = "Couldn't save that choice (" + event.getData().toStr() + ")."
+        return
+    end if
+    load()
+end sub
+
+sub onError(event as object)
+    m.status.text = "Couldn't load this: " + event.getData() + "  Press Back to return."
+end sub
+
+sub onAction(event as object)
+    if m.picking <> invalid then
+        choice = m.choices[event.getData()]
+        if choice <> invalid then saveChoice(choice)
+        return
+    end if
+    e = m.entries[event.getData()]
+    if e = invalid then return
+    if e.pick <> invalid then
+        openPicker(e.pick)
+        return
+    end if
+    if e.play = true then
+        m.top.done = { push: "PlayerScreen", params: { ratingKey: m.item.ratingKey, title: m.item.title, duration: m.item.duration, offset: e.offset, itemType: m.item.type, showKey: m.item.showKey } }
+    else if e.open <> invalid then
+        m.top.done = { push: "DetailsScreen", params: { ratingKey: e.open } }
+    end if
+end sub
+
+function eyebrow(item as object) as string
+    if item.type = "episode" then return item.showTitle + "  ·  Season " + item.parentIndex.toStr() + ", Episode " + item.index.toStr()
+    if item.type = "season" then return "Season " + item.index.toStr()
+    return ""
+end function
+
+function facts(item as object) as string
+    parts = []
+    if item.year > 0 then parts.push(item.year.toStr())
+    if item.contentRating <> "" then parts.push(item.contentRating)
+    if item.duration > 0 then parts.push(Plex.formatDuration(item.duration))
+    if item.rating > 0 then parts.push("★ " + Str(Int(item.rating * 10) / 10).trim())
+    if item.videoResolution <> "" then parts.push(UCase(item.videoResolution) + resolutionSuffix(item.videoResolution))
+    if item.genres.count() > 0 then parts.push(item.genres.join(", "))
+    return parts.join("   ·   ")
+end function
+
+function resolutionSuffix(res as string) as string
+    if res = "4k" then return ""
+    if res = "sd" then return ""
+    return "p"
+end function
+
+' 1:05:30 / 12:04
+function clock(ms as integer) as string
+    secs = Int(ms / 1000)
+    h = Int(secs / 3600)
+    mm = Int((secs MOD 3600) / 60)
+    ss = secs MOD 60
+    if h > 0 then return h.toStr() + ":" + pad2(mm) + ":" + pad2(ss)
+    return mm.toStr() + ":" + pad2(ss)
+end function
+
+function pad2(n as integer) as string
+    if n < 10 then return "0" + n.toStr()
+    return n.toStr()
+end function
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "back" and m.picking <> invalid then
+        m.picking = invalid
+        showEntries(m.entries)
+        return true
+    end if
+    return false
+end function

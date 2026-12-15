@@ -1,0 +1,71 @@
+sub init()
+    m.keyboard = m.top.findNode("keyboard")
+    m.results = m.top.findNode("results")
+    m.status = m.top.findNode("status")
+    m.debounce = m.top.findNode("debounce")
+    m.keyboard.observeField("text", "onText")
+    m.debounce.observeField("fire", "search")
+    m.results.observeField("rowItemSelected", "onSelected")
+    m.top.observeField("focusedChild", "onFocus")
+end sub
+
+sub onFocus()
+    if m.top.hasFocus() then m.keyboard.setFocus(true)
+end sub
+
+sub onText()
+    m.debounce.control = "stop"
+    m.debounce.control = "start"
+end sub
+
+sub search()
+    q = m.keyboard.text.trim()
+    if Len(q) < 2 then
+        m.results.content = invalid
+        m.status.text = "Type to search your server."
+        return
+    end if
+    m.status.text = "Searching…"
+    m.task = CreateObject("roSGNode", "SearchTask")
+    m.task.query = q
+    m.task.observeField("content", "onContent")
+    m.task.observeField("error", "onError")
+    m.task.control = "run"
+end sub
+
+sub onContent(event as object)
+    content = event.getData()
+    m.results.content = content
+    if content.getChildCount() = 0 then
+        m.status.text = "Nothing matches “" + m.keyboard.text.trim() + "”."
+    else
+        m.status.text = ""
+    end if
+    #if DEBUG
+        print "[search] " + content.getChildCount().toStr() + " result rows"
+    #end if
+end sub
+
+sub onError(event as object)
+    m.status.text = "Search failed: " + event.getData()
+end sub
+
+sub onSelected(event as object)
+    at = event.getData()
+    item = m.results.content.getChild(at[0]).getChild(at[1])
+    m.top.done = { push: "DetailsScreen", params: { ratingKey: item.ratingKey } }
+end sub
+
+' Down from the keyboard into the results, Up back to the keyboard.
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    hasResults = m.results.content <> invalid and m.results.content.getChildCount() > 0
+    if key = "down" and m.keyboard.isInFocusChain() and hasResults then
+        m.results.setFocus(true)
+        return true
+    else if key = "up" and m.results.isInFocusChain() then
+        m.keyboard.setFocus(true)
+        return true
+    end if
+    return false
+end function

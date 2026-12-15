@@ -3,6 +3,7 @@ namespace Plex
 
     const PRODUCT = "CouchGoblin"
     const PLEX_TV = "https://plex.tv"
+    const CLIENTS_API = "https://clients.plex.tv/api/v2"
 
     ' Headers every plex.tv and Plex Media Server request carries. `token` may be invalid (sign-in not done yet).
     ' `dev` is { clientId, version, model, osVersion, friendlyName } (DeviceInfo.get() on a Roku).
@@ -111,6 +112,362 @@ namespace Plex
             out.push({ key: Plex.toStr(d.key), title: Plex.toStr(d.title), type: Plex.toStr(d.type) })
         end for
         return out
+    end function
+
+    ' --- Server paths (relative to the chosen server's base URI) ---
+
+    function hubsPath() as string
+        return "/hubs?count=12&includeLibraryPlaylists=0&excludeFields=summary"
+    end function
+
+    function metadataPath(ratingKey as string) as string
+        return "/library/metadata/" + ratingKey + "?includeMarkers=1"
+    end function
+
+    function childrenPath(ratingKey as string) as string
+        return "/library/metadata/" + ratingKey + "/children"
+    end function
+
+    ' A thumbnail sized by the server's photo transcoder: full-size art would exhaust an older Roku's texture memory.
+    function photoPath(imagePath as string, width as integer, height as integer) as string
+        if imagePath = "" then return ""
+        enc = CreateObject("roUrlTransfer").Escape(imagePath)
+        return "/photo/:/transcode?width=" + width.toStr() + "&height=" + height.toStr() + "&minSize=1&upscale=1&url=" + enc
+    end function
+
+    ' --- Parsing ---
+
+    ' Hub types the video client shows; music, photo and playlist hubs are skipped for now.
+    function isVideoType(t as string) as boolean
+        return t = "movie" or t = "show" or t = "season" or t = "episode" or t = "mixed" or t = "clip"
+    end function
+
+    ' /hubs -> [{ title, hubIdentifier, key, more, items: [item] }], only non-empty video hubs.
+    function parseHubs(json as dynamic) as object
+        rows = []
+        mc = Plex.container(json)
+        if mc = invalid or type(mc.Hub) <> "roArray" then return rows
+        for each h in mc.Hub
+            items = Plex.parseItems(h.Metadata)
+            if Plex.isVideoType(Plex.toStr(h.type)) and items.count() > 0 then
+                rows.push({ title: Plex.toStr(h.title), hubIdentifier: Plex.toStr(h.hubIdentifier), key: Plex.toStr(h.key), more: h.more = true, items: items })
+            end if
+        end for
+        return rows
+    end function
+
+    ' A container's Metadata list (/children, /library/sections/N/all, ...) -> [item].
+    function parseChildren(json as dynamic) as object
+        mc = Plex.container(json)
+        if mc = invalid then return []
+        return Plex.parseItems(mc.Metadata)
+    end function
+
+    ' /library/metadata/N -> item, or invalid.
+    function parseMetadata(json as dynamic) as dynamic
+        items = Plex.parseChildren(json)
+        if items.count() = 0 then return invalid
+        return items[0]
+    end function
+
+    function parseItems(list as dynamic) as object
+        out = []
+        if type(list) <> "roArray" then return out
+        for each m in list
+            if type(m) = "roAssociativeArray" and m.ratingKey <> invalid then out.push(Plex.parseItem(m))
+        end for
+        return out
+    end function
+
+    ' One Metadata entry -> the flat item the screens use. Times are milliseconds.
+    ' poster: the portrait image for rows (an episode uses its show's poster); art: the backdrop.
+    function parseItem(m as object) as object
+        t = Plex.toStr(m.type)
+        item = {
+            ratingKey: Plex.toStr(m.ratingKey)
+            type: t
+            title: Plex.toStr(m.title)
+            showTitle: Plex.toStr(m.grandparentTitle)
+            summary: Plex.toStr(m.summary)
+            year: Plex.toInt(m.year)
+            index: Plex.toInt(m.index)
+            parentIndex: Plex.toInt(m.parentIndex)
+            duration: Plex.toInt(m.duration)
+            viewOffset: Plex.toInt(m.viewOffset)
+            viewCount: Plex.toInt(m.viewCount)
+            leafCount: Plex.toInt(m.leafCount)
+            viewedLeafCount: Plex.toInt(m.viewedLeafCount)
+            contentRating: Plex.toStr(m.contentRating)
+            rating: Plex.toFloat(m.audienceRating)
+            thumb: Plex.toStr(m.thumb)
+            art: Plex.toStr(m.art)
+            poster: Plex.toStr(m.thumb)
+            showKey: Plex.toStr(m.grandparentRatingKey)
+            seasonKey: Plex.toStr(m.parentRatingKey)
+            genres: []
+            videoResolution: ""
+            markers: Plex.parseMarkers(m.Marker)
+        }
+        if t = "episode" then
+            if m.grandparentThumb <> invalid then item.poster = Plex.toStr(m.grandparentThumb)
+            if item.art = "" then item.art = Plex.toStr(m.grandparentArt)
+        end if
+        if type(m.Genre) = "roArray" then
+            for each g in m.Genre
+                item.genres.push(Plex.toStr(g.tag))
+            end for
+        end if
+        item.partId = ""
+        item.audioStreams = []
+        item.subtitleStreams = []
+        if type(m.Media) = "roArray" and m.Media.count() > 0 then
+            item.videoResolution = Plex.toStr(m.Media[0].videoResolution)
+            parts = m.Media[0].Part
+            if type(parts) = "roArray" and parts.count() > 0 then
+                item.partId = Plex.toStr(parts[0].id)
+                Plex.parseStreams(parts[0].Stream, item)
+            end if
+        end if
+        item.label = Plex.itemLabel(item)
+        return item
+    end function
+
+    ' The line under a poster: "Show · S1 E3" for episodes, the year for movies, "N episodes" for seasons.
+    function itemLabel(item as object) as string
+        if item.type = "episode" then return item.showTitle + " · S" + item.parentIndex.toStr() + " E" + item.index.toStr()
+        if item.type = "season" and item.leafCount > 0 then return item.leafCount.toStr() + " episodes"
+        if item.year > 0 then return item.year.toStr()
+        return ""
+    end function
+
+    ' 0..1 progress through an item, for the resume bar; 0 when unstarted or finished.
+    function progress(item as object) as float
+        if item.duration <= 0 or item.viewOffset <= 0 then return 0
+        f = item.viewOffset / item.duration
+        if f > 1 then return 1
+        return f
+    end function
+
+    ' "1 h 30 min" / "45 min".
+    function formatDuration(ms as integer) as string
+        mins = Int(ms / 60000)
+        if mins < 60 then return mins.toStr() + " min"
+        rest = mins MOD 60
+        if rest = 0 then return Int(mins / 60).toStr() + " h"
+        return Int(mins / 60).toStr() + " h " + rest.toStr() + " min"
+    end function
+
+    function container(json as dynamic) as dynamic
+        if type(json) <> "roAssociativeArray" or type(json.MediaContainer) <> "roAssociativeArray" then return invalid
+        return json.MediaContainer
+    end function
+
+    function toInt(v as dynamic) as integer
+        if v = invalid then return 0
+        t = type(v)
+        if t = "roString" or t = "String" then return v.toInt()
+        if t = "roInteger" or t = "Integer" then return v
+        if t = "roLongInteger" or t = "LongInteger" or t = "roFloat" or t = "Float" or t = "roDouble" or t = "Double" then return Int(v)
+        return 0
+    end function
+
+    function toFloat(v as dynamic) as float
+        if v = invalid then return 0
+        t = type(v)
+        if t = "roString" or t = "String" then return Val(v)
+        if t = "roInteger" or t = "Integer" or t = "roLongInteger" or t = "LongInteger" or t = "roFloat" or t = "Float" or t = "roDouble" or t = "Double" then return v
+        return 0
+    end function
+
+    ' --- Playback ---
+
+    ' The universal transcoder's HLS start URL path for an item. The server direct-streams what the client can take
+    ' and transcodes the rest. Client identity goes in the query: the Video node can't add headers to segment requests.
+    ' Resume is done by the Video node's PlayStart (a seek), so the stream itself always starts at 0.
+    function streamPath(ratingKey as string, sessionId as string, dev as object, maxBitrateKbps = 20000 as integer) as string
+        q = "path=" + CreateObject("roUrlTransfer").Escape("/library/metadata/" + ratingKey)
+        q = q + "&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&copyts=1"
+        q = q + "&directPlay=0&directStream=1&directStreamAudio=1&subtitles=burn&audioBoost=100&videoQuality=100"
+        if maxBitrateKbps > 0 then
+            res = "1920x1080"
+            if maxBitrateKbps <= 4000 then res = "1280x720"
+            q = q + "&videoResolution=" + res + "&maxVideoBitrate=" + maxBitrateKbps.toStr()
+        end if
+        q = q + "&session=" + sessionId + "&X-Plex-Session-Identifier=" + sessionId
+        q = q + "&X-Plex-Client-Identifier=" + dev.clientId + "&X-Plex-Product=" + PRODUCT + "&X-Plex-Platform=Roku"
+        return "/video/:/transcode/universal/start.m3u8?" + q
+    end function
+
+    ' The transcoder's decision for the same request (what it will direct-stream or transcode, and why).
+    function decisionPath(startPath as string) as string
+        ' Built by hand: roString.Replace isn't available on older Roku OS versions.
+        marker = "/transcode/universal/start.m3u8?"
+        at = Instr(1, startPath, marker)
+        if at = 0 then return startPath
+        return Left(startPath, at - 1) + "/transcode/universal/decision?" + Mid(startPath, at + Len(marker))
+    end function
+
+    ' A decision answer -> one log line of codes and decisions (no URLs, no tokens).
+    function describeDecision(json as dynamic) as string
+        mc = Plex.container(json)
+        if mc = invalid then return "no decision"
+        line = "general " + Plex.toStr(mc.generalDecisionCode) + " " + Plex.toStr(mc.generalDecisionText)
+        line = line + "; transcode " + Plex.toStr(mc.transcodeDecisionCode) + " " + Plex.toStr(mc.transcodeDecisionText)
+        if type(mc.Metadata) = "roArray" and mc.Metadata.count() > 0 then
+            media = mc.Metadata[0].Media
+            if type(media) = "roArray" and media.count() > 0 and type(media[0].Part) = "roArray" and media[0].Part.count() > 0 then
+                part = media[0].Part[0]
+                line = line + "; part " + Plex.toStr(part.decision)
+                if type(part.Stream) = "roArray" then
+                    for each st in part.Stream
+                        line = line + "; " + Plex.toStr(st.codec) + " " + Plex.toStr(st.decision)
+                    end for
+                end if
+            end if
+        end if
+        return line
+    end function
+
+    ' Progress report: state is playing, paused, buffering or stopped; times in ms.
+    function timelinePath(ratingKey as string, state as string, timeMs as integer, durationMs as integer) as string
+        return "/:/timeline?ratingKey=" + ratingKey + "&key=" + CreateObject("roUrlTransfer").Escape("/library/metadata/" + ratingKey) + "&state=" + state + "&time=" + timeMs.toStr() + "&duration=" + durationMs.toStr() + "&playbackTime=" + timeMs.toStr()
+    end function
+
+    ' Ends the server's transcode for a playback session (otherwise it keeps transcoding until it times out).
+    function stopTranscodePath(sessionId as string) as string
+        return "/video/:/transcode/universal/stop?session=" + sessionId
+    end function
+
+    ' One page of a library section, sorted by title. Paging via the container start/size query parameters.
+    function sectionItemsPath(sectionKey as string, start as integer, size as integer) as string
+        return "/library/sections/" + sectionKey + "/all?sort=titleSort&X-Plex-Container-Start=" + start.toStr() + "&X-Plex-Container-Size=" + size.toStr()
+    end function
+
+    ' A paged container's total item count (falls back to its own size).
+    function totalSize(json as dynamic) as integer
+        mc = Plex.container(json)
+        if mc = invalid then return 0
+        if mc.totalSize <> invalid then return Plex.toInt(mc.totalSize)
+        return Plex.toInt(mc.size)
+    end function
+
+    function searchPath(query as string) as string
+        return "/hubs/search?limit=20&query=" + CreateObject("roUrlTransfer").Escape(query)
+    end function
+
+    ' --- Plex Home ---
+
+    function homeUsersUrl() as string
+        return CLIENTS_API + "/home/users"
+    end function
+
+    ' /home/users -> [{ uuid, title, thumb, admin, protected, restricted }]; [] when the account has no Home.
+    function parseHomeUsers(json as dynamic) as object
+        out = []
+        if type(json) <> "roAssociativeArray" or type(json.users) <> "roArray" then return out
+        for each u in json.users
+            if u.uuid <> invalid then
+                out.push({ uuid: Plex.toStr(u.uuid), title: Plex.toStr(u.title), thumb: Plex.toStr(u.thumb), admin: u.admin = true, protected: u.protected = true, restricted: u.restricted = true })
+            end if
+        end for
+        return out
+    end function
+
+    ' Switching into a Home user: plex.tv takes this call's identity (token included) in the query only. The URL holds
+    ' a token: never log it.
+    function switchUserUrl(uuid as string, dev as object, token as string, pin = "" as string) as string
+        esc = CreateObject("roUrlTransfer")
+        q = "X-Plex-Product=" + PRODUCT + "&X-Plex-Version=" + esc.Escape(dev.version) + "&X-Plex-Client-Identifier=" + esc.Escape(dev.clientId)
+        q = q + "&X-Plex-Platform=Roku&X-Plex-Platform-Version=" + esc.Escape(dev.osVersion) + "&X-Plex-Token=" + token
+        if pin <> "" then q = q + "&pin=" + esc.Escape(pin)
+        return CLIENTS_API + "/home/users/" + uuid + "/switch?" + q
+    end function
+
+    ' A /switch answer's token, or "" when it has none.
+    function parseSwitchToken(json as dynamic) as string
+        if type(json) <> "roAssociativeArray" then return ""
+        return Plex.toStr(json.authToken)
+    end function
+
+    ' Marks an item watched (used when playback reaches the end, so the show's On Deck has moved on).
+    function scrobblePath(ratingKey as string) as string
+        return "/:/scrobble?identifier=com.plexapp.plugins.library&key=" + ratingKey
+    end function
+
+    ' A show with its On Deck episode (the next one to watch).
+    function showOnDeckPath(showKey as string) as string
+        return "/library/metadata/" + showKey + "?includeOnDeck=1"
+    end function
+
+    ' The On Deck episode inside a show's metadata, or invalid. Plex sends OnDeck.Metadata as a single object (seen
+    ' live, 2026-12-15), not a list; both are accepted.
+    function parseOnDeck(json as dynamic) as dynamic
+        mc = Plex.container(json)
+        if mc = invalid or type(mc.Metadata) <> "roArray" or mc.Metadata.count() = 0 then return invalid
+        od = mc.Metadata[0].OnDeck
+        if type(od) <> "roAssociativeArray" then return invalid
+        m = od.Metadata
+        if type(m) = "roArray" then
+            if m.count() = 0 then return invalid
+            m = m[0]
+        end if
+        if type(m) <> "roAssociativeArray" or m.ratingKey = invalid then return invalid
+        return Plex.parseItem(m)
+    end function
+
+    ' Intro and credits markers -> [{ type, startMs, endMs, final }] (final: credits that run to the end).
+    function parseMarkers(list as dynamic) as object
+        out = []
+        if type(list) <> "roArray" then return out
+        for each mk in list
+            t = Plex.toStr(mk.type)
+            if t = "intro" or t = "credits" then
+                out.push({ type: t, startMs: Plex.toInt(mk.startTimeOffset), endMs: Plex.toInt(mk.endTimeOffset), final: mk.final = true })
+            end if
+        end for
+        return out
+    end function
+
+    ' The marker the playhead is inside, or invalid.
+    function activeMarker(markers as object, posMs as integer) as dynamic
+        if markers = invalid then return invalid
+        for each mk in markers
+            if posMs >= mk.startMs and posMs < mk.endMs then return mk
+        end for
+        return invalid
+    end function
+
+    ' A part's streams -> item.audioStreams / item.subtitleStreams: [{ id, title, selected }].
+    sub parseStreams(streams as dynamic, item as object)
+        if type(streams) <> "roArray" then return
+        for each st in streams
+            kind = Plex.toInt(st.streamType)
+            if kind = 2 or kind = 3 then
+                title = Plex.toStr(st.extendedDisplayTitle)
+                if title = "" then title = Plex.toStr(st.displayTitle)
+                if title = "" then title = Plex.toStr(st.language)
+                entry = { id: Plex.toStr(st.id), title: title, selected: st.selected = true }
+                if kind = 2 then
+                    item.audioStreams.push(entry)
+                else
+                    item.subtitleStreams.push(entry)
+                end if
+            end if
+        end for
+    end sub
+
+    ' The selected stream's title, or the fallback (e.g. "Off" for subtitles).
+    function selectedStreamTitle(streams as object, fallback as string) as string
+        for each st in streams
+            if st.selected then return st.title
+        end for
+        return fallback
+    end function
+
+    ' Saves the user's audio or subtitle choice on the server (kind "audio" or "subtitle"; id "0" turns subtitles off).
+    ' The universal transcoder then uses it.
+    function streamSelectionPath(partId as string, kind as string, streamId as string) as string
+        return "/library/parts/" + partId + "?" + kind + "StreamID=" + streamId + "&allParts=1"
     end function
 
     function toStr(v as dynamic) as string

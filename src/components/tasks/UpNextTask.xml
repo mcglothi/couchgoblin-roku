@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- After an episode ends: marks it watched, then asks the show for its next On Deck episode. -->
+<component name="UpNextTask" extends="Task">
+    <script type="text/brightscript" uri="UpNextTask.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Http.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Session.bs" />
+    <interface>
+        <field id="ratingKey" type="string" />
+        <field id="showKey" type="string" />
+        <!-- the next episode (parsed item), or an empty array when there is none -->
+        <field id="next" type="assocarray" />
+    </interface>
+</component>

@@ -3,6 +3,9 @@
 namespace Http
 
     function request(method as string, url as string, headers as object, body = "" as string, timeoutMs = 10000 as integer) as object
+        #if FIXTURES
+            return Http.fixtureResponse(url)
+        #end if
         port = CreateObject("roMessagePort")
         xfer = CreateObject("roUrlTransfer")
         xfer.SetMessagePort(port)
@@ -38,6 +41,54 @@ namespace Http
 
     function post(url as string, headers as object, body = "" as string) as object
         return Http.request("POST", url, headers, body)
+    end function
+
+    ' Fixture mode (bsconfig.sim.json): answers from pkg:/fixtures instead of the network, so the simulator can walk
+    ' every screen without a Plex account. A path the fixtures don't cover answers 404; writes answer 200.
+    function fixtureResponse(url as string) as object
+        path = url
+        q = Instr(1, path, "?")
+        query = ""
+        if q > 0 then
+            query = Mid(path, q)
+            path = Left(path, q - 1)
+        end if
+        name = ""
+        if Right(path, 10) = "/resources" then
+            name = "resources"
+        else if Right(path, 9) = "/identity" then
+            return { code: 200, body: "", json: invalid, error: "" }
+        else if Right(path, 11) = "/home/users" then
+            name = "home_users"
+        else if Right(path, 7) = "/switch" then
+            name = "switch"
+            if Instr(1, query, "pin=0000") > 0 then return { code: 401, body: "", json: invalid, error: "wrong pin" }
+        else if Right(path, 5) = "/hubs" then
+            name = "hubs"
+        else if Right(path, 12) = "/hubs/search" then
+            name = "search"
+        else if path = "http://fixture.invalid/library/sections" then
+            name = "sections"
+        else if Instr(1, path, "/library/sections/1/all") > 0 then
+            name = "library_1_all"
+        else
+            re = CreateObject("roRegex", "/library/metadata/(\d+)(/children)?$", "")
+            parts = re.Match(path)
+            if parts.count() > 1 then
+                if parts.count() > 2 and parts[2] = "/children" then
+                    if parts[1] = "200" then name = "show_200_children"
+                    if parts[1] = "210" then name = "season_210_children"
+                else
+                    name = "metadata_" + parts[1]
+                end if
+            else if Instr(1, path, "/library/parts/") > 0 or Instr(1, path, "/:/timeline") > 0 or Instr(1, path, "/:/scrobble") > 0 or Instr(1, path, "/transcode/universal/stop") > 0 then
+                return { code: 200, body: "", json: invalid, error: "" }
+            end if
+        end if
+        text = ""
+        if name <> "" then text = ReadAsciiFile("pkg:/fixtures/" + name + ".json")
+        if text = "" then return { code: 404, body: "", json: invalid, error: "no fixture" }
+        return { code: 200, body: text, json: ParseJson(text), error: "" }
     end function
 
 end namespace

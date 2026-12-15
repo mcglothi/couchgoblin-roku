@@ -1,0 +1,1 @@
+[{"name": "Fixture Server", "provides": "server", "clientIdentifier": "fixture", "accessToken": "fx", "owned": true, "connections": [{"uri": "http://fixture.invalid", "local": true, "relay": false}]}]

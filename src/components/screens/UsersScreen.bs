@@ -1,0 +1,119 @@
+sub init()
+    m.list = m.top.findNode("list")
+    m.status = m.top.findNode("status")
+    m.pinGroup = m.top.findNode("pinGroup")
+    m.pinPad = m.top.findNode("pinPad")
+    m.list.observeField("itemSelected", "onSelected")
+    m.pinPad.observeField("pin", "onPin")
+    m.top.observeField("focusedChild", "onFocus")
+    m.users = []
+end sub
+
+sub onParams()
+    m.task = CreateObject("roSGNode", "HomeUsersTask")
+    m.task.observeField("users", "onUsers")
+    m.task.control = "run"
+end sub
+
+sub onFocus()
+    if not m.top.hasFocus() then return
+    if m.pinGroup.visible then
+        m.pinPad.setFocus(true)
+    else
+        m.list.setFocus(true)
+    end if
+end sub
+
+sub onUsers(event as object)
+    m.users = event.getData()
+    if m.users.count() <= 1 then
+        ' No Plex Home (or only one profile): nothing to pick.
+        if m.top.params.auto = true then
+            goOn()
+        else
+            m.status.text = "This account has no other profiles."
+        end if
+        return
+    end if
+    content = CreateObject("roSGNode", "ContentNode")
+    current = Store.read("homeUser")
+    for each u in m.users
+        label = u.title
+        if u.protected then label = label + "   🔒"
+        if current <> invalid and current = u.uuid then label = label + "   (current)"
+        content.createChild("ContentNode").title = label
+    end for
+    m.list.content = content
+    m.status.text = ""
+    m.list.setFocus(true)
+end sub
+
+sub onSelected(event as object)
+    m.picked = m.users[event.getData()]
+    if m.picked = invalid then return
+    if m.picked.protected then
+        m.top.findNode("pinTitle").text = "PIN for " + m.picked.title
+        m.pinPad.pin = ""
+        m.pinGroup.visible = true
+        m.pinPad.setFocus(true)
+    else
+        switchTo("")
+    end if
+end sub
+
+' The PIN pad fills digit by digit; switch once all four are in.
+sub onPin()
+    #if DEBUG
+        print "[users] pin digits " + Len(m.pinPad.pin).toStr()
+    #end if
+    if Len(m.pinPad.pin) = 4 then switchTo(m.pinPad.pin)
+end sub
+
+sub switchTo(pin as string)
+    m.status.text = "Switching to " + m.picked.title + "…"
+    m.task = CreateObject("roSGNode", "HomeUsersTask")
+    m.task.mode = "switch"
+    m.task.uuid = m.picked.uuid
+    m.task.pin = pin
+    m.task.observeField("token", "onToken")
+    m.task.observeField("wrongPin", "onWrongPin")
+    m.task.observeField("error", "onError")
+    m.task.control = "run"
+end sub
+
+sub onToken(event as object)
+    Store.write("authToken", event.getData())
+    Store.write("homeUser", m.picked.uuid)
+    ' Server access tokens are per user: pick the server again (the previous one is chosen automatically).
+    Store.remove("server")
+    #if DEBUG
+        print "[users] switched profile"
+    #end if
+    goOn()
+end sub
+
+sub onWrongPin()
+    #if DEBUG
+        print "[users] wrong pin"
+    #end if
+    m.status.text = "That PIN didn't work. Try again."
+    m.pinPad.pin = ""
+    m.pinPad.setFocus(true)
+end sub
+
+sub onError(event as object)
+    m.status.text = "Couldn't switch: " + event.getData()
+end sub
+
+sub goOn()
+    m.top.done = { reset: "ServersScreen" }
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "back" and m.pinGroup.visible then
+        m.pinGroup.visible = false
+        m.list.setFocus(true)
+        return true
+    end if
+    return false
+end function

@@ -1,0 +1,11 @@
+' Fills ContentNodes from parsed Plex items, the one place that decides which fields a poster card reads.
+namespace Content
+
+    sub posterNode(node as object, item as object, s as object)
+        node.title = item.title
+        node.shortDescriptionLine1 = item.label
+        node.HDPosterUrl = Session.imageUrl(s, item.poster, 240, 360)
+        node.addFields({ ratingKey: item.ratingKey, itemType: item.type, progress: Plex.progress(item), watched: item.viewCount > 0 and item.viewOffset = 0 })
+    end sub
+
+end namespace

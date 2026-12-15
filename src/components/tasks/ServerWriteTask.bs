@@ -1,0 +1,9 @@
+sub init()
+    m.top.functionName = "work"
+end sub
+
+sub work()
+    s = Session.server()
+    res = Http.request(m.top.method, s.uri + m.top.path, Plex.headers(DeviceInfo.get(), s.accessToken))
+    m.top.code = res.code
+end sub

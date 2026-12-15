@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sends playback progress to the server. Lives for one playback: each `report` set sends one timeline update; a
+     report with state "stopped" also ends the server's transcode, then the task exits. -->
+<component name="TimelineTask" extends="Task">
+    <script type="text/brightscript" uri="TimelineTask.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Http.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Session.bs" />
+    <interface>
+        <field id="ratingKey" type="string" />
+        <field id="sessionId" type="string" />
+        <field id="duration" type="integer" />
+        <!-- { state, timeMs } -->
+        <field id="report" type="assocarray" alwaysNotify="true" />
+    </interface>
+</component>

@@ -1,37 +1,86 @@
 sub init()
     m.stage = m.top.findNode("stage")
-    m.current = invalid
+    m.stack = []
     route()
 end sub
 
-' Chooses the screen from what the registry holds: no token -> link; no server -> picker; else libraries.
+' The first screen from stored state: no token -> link; no server -> picker; else home.
 sub route()
+    #if FIXTURES
+        reset("HomeScreen", {})
+        return
+    #end if
     if Store.read("authToken") = invalid then
-        show("LinkScreen")
+        reset("LinkScreen", {})
     else if Store.read("server") = invalid then
-        show("ServersScreen")
+        reset("ServersScreen", {})
     else
-        show("LibrariesScreen")
+        reset("HomeScreen", {})
     end if
 end sub
 
-sub show(name as string)
-    if m.current <> invalid then
-        m.current.unobserveField("done")
-        m.stage.removeChild(m.current)
-    end if
-    m.current = CreateObject("roSGNode", name)
-    m.current.observeField("done", "onScreenDone")
-    m.stage.appendChild(m.current)
-    m.current.setFocus(true)
+sub push(name as string, params as object)
+    if m.stack.count() > 0 then m.stack.peek().visible = false
+    screen = CreateObject("roSGNode", name)
+    if params <> invalid and screen.hasField("params") then screen.params = params
+    screen.observeField("done", "onScreenDone")
+    m.stage.appendChild(screen)
+    m.stack.push(screen)
+    screen.setFocus(true)
+    #if DEBUG
+        print "[nav] push " + name + " (depth " + m.stack.count().toStr() + ")"
+    #end if
 end sub
 
-' A screen finished: { next: "<screen>" } jumps there, anything else re-routes from stored state.
+' Back: drop the top screen and give focus back to the one under it (its own focus is kept).
+sub pop()
+    if m.stack.count() <= 1 then return
+    top = m.stack.pop()
+    top.unobserveField("done")
+    m.stage.removeChild(top)
+    under = m.stack.peek()
+    under.visible = true
+    under.setFocus(true)
+    if under.hasField("resumed") then under.resumed = true
+    #if DEBUG
+        print "[nav] pop to " + under.subtype() + " (depth " + m.stack.count().toStr() + ")"
+    #end if
+end sub
+
+sub reset(name as string, params as object)
+    while m.stack.count() > 0
+        s = m.stack.pop()
+        s.unobserveField("done")
+        m.stage.removeChild(s)
+    end while
+    push(name, params)
+end sub
+
 sub onScreenDone(event as object)
-    result = event.getData()
-    if type(result) = "roAssociativeArray" and result.next <> invalid then
-        show(result.next)
+    r = event.getData()
+    if type(r) <> "roAssociativeArray" then return
+    if r.push <> invalid then
+        push(r.push, r.params)
+    else if r.replace <> invalid then
+        ' Swap the top screen (e.g. the player moving on to the next episode).
+        top = m.stack.pop()
+        top.unobserveField("done")
+        m.stage.removeChild(top)
+        push(r.replace, r.params)
+    else if r.reset <> invalid then
+        reset(r.reset, r.params)
+    else if r.pop = true then
+        pop()
     else
         route()
     end if
 end sub
+
+' Back on the bottom screen exits (Roku's default when the scene doesn't handle it).
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "back" and m.stack.count() > 1 then
+        pop()
+        return true
+    end if
+    return false
+end function

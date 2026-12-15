@@ -1,0 +1,269 @@
+sub init()
+    m.video = m.top.findNode("video")
+    m.status = m.top.findNode("status")
+    m.video.observeField("state", "onState")
+    m.video.observeField("position", "onPosition")
+    m.top.observeField("focusedChild", "onFocus")
+    m.lastReportAt = -1
+    m.endedAt = invalid
+    m.finished = false
+    m.startOffset = 0
+    m.next = invalid
+    m.upNext = m.top.findNode("upNext")
+    m.countdown = m.top.findNode("countdown")
+    m.countdown.observeField("fire", "onTick")
+    m.skip = m.top.findNode("skip")
+    m.skip.observeField("itemSelected", "onSkip")
+    m.markers = []
+    m.activeMarker = invalid
+    m.upNextActions = m.top.findNode("upNextActions")
+    m.upNextActions.observeField("itemSelected", "playNext")
+end sub
+
+sub onFocus()
+    if m.top.hasFocus() and m.next = invalid then m.video.setFocus(true)
+end sub
+
+sub onParams()
+    p = m.top.params
+    m.startOffset = p.offset
+    m.sessionId = LCase(CreateObject("roDeviceInfo").GetRandomUUID())
+    m.timeline = CreateObject("roSGNode", "TimelineTask")
+    m.timeline.ratingKey = p.ratingKey
+    m.timeline.sessionId = m.sessionId
+    m.timeline.duration = p.duration
+    m.timeline.control = "run"
+
+    m.playTask = CreateObject("roSGNode", "PlayTask")
+    m.playTask.ratingKey = p.ratingKey
+    m.playTask.sessionId = m.sessionId
+    m.playTask.observeField("markers", "onMarkers")
+    m.playTask.observeField("url", "onUrl")
+    m.playTask.control = "run"
+end sub
+
+sub onUrl(event as object)
+    p = m.top.params
+    content = CreateObject("roSGNode", "ContentNode")
+    content.url = event.getData()
+    content.streamFormat = "hls"
+    content.title = p.title
+    if p.offset > 0 then content.PlayStart = Int(p.offset / 1000)
+    m.video.content = content
+    m.video.control = "play"
+    m.video.setFocus(true)
+    #if DEBUG
+        print "[player] start " + p.ratingKey + " at " + Int(p.offset / 1000).toStr() + "s"
+    #end if
+    #if FIXTURES
+        ' No real stream in the simulator: pretend the video ends after 2 s, to exercise Up Next.
+        m.fakeEnd = CreateObject("roSGNode", "Timer")
+        m.fakeEnd.duration = 4
+        m.fakeIntro = CreateObject("roSGNode", "Timer")
+        m.fakeIntro.duration = 1
+        m.fakeIntro.observeField("fire", "onFakeIntro")
+        m.fakeIntro.control = "start"
+        m.fakeEnd.observeField("fire", "onFinished")
+        m.fakeEnd.control = "start"
+    #end if
+end sub
+
+sub onState(event as object)
+    state = event.getData()
+    #if DEBUG
+        print "[player] state " + state
+    #end if
+    if state = "playing" or state = "paused" or state = "buffering" then
+        report(state)
+    else if state = "finished" then
+        onFinished()
+    else if state = "error" then
+        m.status.text = "Playback failed: " + m.video.errorMsg + " (" + m.video.errorCode.toStr() + ")"
+        report("stopped")
+    end if
+end sub
+
+#if FIXTURES
+    sub onFakeIntro()
+        updateSkip(45000)
+    end sub
+#end if
+
+sub onMarkers(event as object)
+    m.markers = event.getData()
+end sub
+
+' Shows "Skip intro" / "Skip credits" while the playhead is inside a marker, and hides it after.
+sub updateSkip(posMs as integer)
+    mk = Plex.activeMarker(m.markers, posMs)
+    if mk = invalid then
+        if m.activeMarker <> invalid then hideSkip()
+        return
+    end if
+    if m.activeMarker <> invalid and m.activeMarker.startMs = mk.startMs then return
+    m.activeMarker = mk
+    if mk.type = "intro" and Prefs.autoSkipIntro() then
+        #if DEBUG
+            print "[player] auto-skipping intro"
+        #end if
+        onSkip()
+        return
+    end if
+    label = "Skip intro"
+    if mk.type = "credits" then label = "Skip credits"
+    content = CreateObject("roSGNode", "ContentNode")
+    content.createChild("ContentNode").title = label
+    m.skip.content = content
+    m.skip.visible = true
+    m.skip.setFocus(true)
+    #if DEBUG
+        print "[player] " + mk.type + " marker: offering skip"
+    #end if
+end sub
+
+sub hideSkip()
+    m.activeMarker = invalid
+    m.skip.visible = false
+    if m.skip.hasFocus() then m.video.setFocus(true)
+end sub
+
+' Intro: jump past it. Final credits of an episode: go straight to Up Next. Other credits: jump past them.
+sub onSkip()
+    mk = m.activeMarker
+    if mk = invalid then return
+    hideSkip()
+    #if DEBUG
+        print "[player] skip " + mk.type + " to " + Int(mk.endMs / 1000).toStr() + "s"
+    #end if
+    p = m.top.params
+    if mk.type = "credits" and mk.final and p.itemType = "episode" then
+        onFinished()
+    else
+        m.video.seek = Int(mk.endMs / 1000) + 1
+    end if
+end sub
+
+' A progress report every 10 s while playing.
+sub onPosition(event as object)
+    updateSkip(Int(event.getData() * 1000))
+    pos10 = Int(event.getData() / 10)
+    if m.video.state = "playing" and pos10 <> m.lastReportAt then
+        m.lastReportAt = pos10
+        report("playing")
+    end if
+end sub
+
+' The position to report: the player's, once it has moved; before that the resume point we started from, so backing
+' out before the first frame never resets the server's progress to 0.
+sub report(state as string)
+    if m.timeline = invalid then return
+    timeMs = Int(m.video.position * 1000)
+    if timeMs <= 0 then timeMs = m.startOffset
+    if m.endedAt <> invalid then timeMs = m.endedAt
+    m.timeline.report = { state: state, timeMs: timeMs }
+end sub
+
+' The end of the video: an episode looks for the next one (Up Next), anything else returns.
+sub onFinished()
+    if m.finished then return
+    hideSkip()
+    p = m.top.params
+    m.endedAt = p.duration
+    if p.itemType = "episode" and p.showKey <> invalid and p.showKey <> "" then
+        report("stopped")
+        m.timeline = invalid
+        m.finished = true
+        m.video.control = "stop"
+        m.status.text = ""
+        m.nextTask = CreateObject("roSGNode", "UpNextTask")
+        m.nextTask.ratingKey = p.ratingKey
+        m.nextTask.showKey = p.showKey
+        m.nextTask.observeField("next", "onNext")
+        m.nextTask.control = "run"
+    else
+        finish()
+    end if
+end sub
+
+' Leaves the player once; late task results (Up Next) are ignored afterwards.
+sub leave()
+    if m.gone = true then return
+    m.gone = true
+    m.countdown.control = "stop"
+    m.top.done = { pop: true }
+end sub
+
+sub onNext(event as object)
+    if m.gone = true then return
+    n = event.getData()
+    if n.ratingKey = invalid then
+        leave()
+        return
+    end if
+    m.next = n
+    m.secondsLeft = 10
+    if not Prefs.autoPlayNext() then m.secondsLeft = -1
+    m.top.findNode("upNextTitle").text = n.title
+    showCountdown()
+    m.upNext.visible = true
+    ' The overlay takes the remote: the Video node would otherwise swallow OK.
+    m.upNextActions.setFocus(true)
+    if m.secondsLeft > 0 then m.countdown.control = "start"
+    #if DEBUG
+        print "[player] up next " + n.ratingKey
+    #end if
+end sub
+
+sub showCountdown()
+    line = "Up next · S" + m.next.parentIndex.toStr() + " E" + m.next.index.toStr()
+    if m.secondsLeft > 0 then line = line + " · in " + m.secondsLeft.toStr() + " s"
+    m.top.findNode("upNextEyebrow").text = line
+end sub
+
+sub onTick()
+    m.secondsLeft = m.secondsLeft - 1
+    if m.secondsLeft <= 0 then
+        playNext()
+    else
+        showCountdown()
+    end if
+end sub
+
+sub playNext()
+    if m.next = invalid or m.gone = true then return
+    m.gone = true
+    m.countdown.control = "stop"
+    n = m.next
+    m.top.done = { replace: "PlayerScreen", params: { ratingKey: n.ratingKey, title: n.title, duration: n.duration, offset: n.viewOffset, itemType: "episode", showKey: m.top.params.showKey } }
+end sub
+
+sub finish()
+    if m.finished then return
+    m.finished = true
+    hideSkip()
+    report("stopped")
+    m.video.control = "stop"
+    leave()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    ' Any other key while the skip button has focus hands the remote back to the player.
+    if press and m.skip.visible and m.skip.hasFocus() and key <> "OK" and key <> "back" then
+        m.video.setFocus(true)
+        return false
+    end if
+    if press and m.next <> invalid and key = "back" then
+        m.countdown.control = "stop"
+        leave()
+        return true
+    end if
+    if press and key = "back" then
+        if m.finished then
+            leave()
+        else
+            finish()
+        end if
+        return true
+    end if
+    return false
+end function

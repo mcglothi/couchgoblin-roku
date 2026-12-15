@@ -1,0 +1,21 @@
+sub init()
+    m.top.functionName = "work"
+end sub
+
+sub work()
+    s = Session.server()
+    res = Http.get(s.uri + Plex.searchPath(m.top.query), Plex.headers(DeviceInfo.get(), s.accessToken))
+    if res.code <> 200 then
+        m.top.error = "Server answered " + res.code.toStr() + "."
+        return
+    end if
+    root = CreateObject("roSGNode", "ContentNode")
+    for each r in Plex.parseHubs(res.json)
+        row = root.createChild("ContentNode")
+        row.title = r.title
+        for each item in r.items
+            Content.posterNode(row.createChild("ContentNode"), item, s)
+        end for
+    end for
+    m.top.content = root
+end sub

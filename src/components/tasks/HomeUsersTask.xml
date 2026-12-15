@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plex Home: lists the Home's users (mode "list"), or switches into one (mode "switch", with uuid and pin). -->
+<component name="HomeUsersTask" extends="Task">
+    <script type="text/brightscript" uri="HomeUsersTask.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Http.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <interface>
+        <field id="mode" type="string" value="list" />
+        <field id="uuid" type="string" />
+        <field id="pin" type="string" />
+        <field id="users" type="array" />
+        <!-- the new user's token on success, "" on a wrong PIN -->
+        <field id="token" type="string" />
+        <field id="wrongPin" type="boolean" alwaysNotify="true" />
+        <field id="error" type="string" />
+    </interface>
+</component>

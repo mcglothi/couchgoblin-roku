@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Server-wide search, results as RowList content (one row per result type). -->
+<component name="SearchTask" extends="Task">
+    <script type="text/brightscript" uri="SearchTask.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Http.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Session.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Content.bs" />
+    <interface>
+        <field id="query" type="string" />
+        <field id="content" type="node" />
+        <field id="error" type="string" />
+    </interface>
+</component>

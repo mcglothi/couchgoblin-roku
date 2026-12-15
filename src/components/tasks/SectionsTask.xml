@@ -6,6 +6,7 @@
     <script type="text/brightscript" uri="pkg:/source/util/Http.bs" />
     <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
     <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Session.bs" />
     <interface>
         <field id="server" type="assocarray" />
         <!-- [{ key, title, type }] -->

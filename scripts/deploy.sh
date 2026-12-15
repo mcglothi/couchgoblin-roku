@@ -5,10 +5,10 @@ set -e
 cd "$(dirname "$0")/.."
 : "${ROKU_HOST:?set ROKU_HOST to the Roku's IP}"
 : "${ROKU_DEV_PASSWORD:?set ROKU_DEV_PASSWORD}"
-npx bsc >/dev/null
+npx bsc --project bsconfig.dev.json >/dev/null
 node -e '
 const rd = require("roku-deploy");
 rd.publish({ host: process.env.ROKU_HOST, password: process.env.ROKU_DEV_PASSWORD,
-  outDir: "out", outFile: "couchgoblin-roku", retainDeploymentArchive: true })
+  outDir: "out", outFile: "couchgoblin-dev", retainDeploymentArchive: true })
   .then(() => console.log("sideloaded to " + process.env.ROKU_HOST))
   .catch(e => { console.error(e.message || e); process.exit(1); });'

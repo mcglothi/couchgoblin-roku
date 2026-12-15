@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One page of a library section as ready-made poster ContentNodes. -->
+<component name="LibraryTask" extends="Task">
+    <script type="text/brightscript" uri="LibraryTask.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Http.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Session.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Content.bs" />
+    <interface>
+        <field id="sectionKey" type="string" />
+        <field id="start" type="integer" />
+        <field id="size" type="integer" value="60" />
+        <!-- { nodes: [ContentNode], total } -->
+        <field id="page" type="assocarray" />
+        <field id="error" type="string" />
+    </interface>
+</component>

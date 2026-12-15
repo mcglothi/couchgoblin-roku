@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Root scene: picks the first screen (link, server picker or libraries) and swaps screens when one reports done. -->
+<!-- Root scene: a stack of screens. A screen sets its `done` field to { push, params } / { pop } / { reset }. -->
 <component name="MainScene" extends="Scene">
     <script type="text/brightscript" uri="MainScene.bs" />
     <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />

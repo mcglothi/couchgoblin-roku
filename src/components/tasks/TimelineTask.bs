@@ -1,0 +1,25 @@
+sub init()
+    m.top.functionName = "work"
+end sub
+
+sub work()
+    port = CreateObject("roMessagePort")
+    m.top.observeField("report", port)
+    s = Session.server()
+    headers = Plex.headers(DeviceInfo.get(), s.accessToken)
+    headers["X-Plex-Session-Identifier"] = m.top.sessionId
+    while true
+        msg = Wait(0, port)
+        if type(msg) = "roSGNodeEvent" and msg.getField() = "report" then
+            r = msg.getData()
+            res = Http.get(s.uri + Plex.timelinePath(m.top.ratingKey, r.state, r.timeMs, m.top.duration), headers, 5000)
+            #if DEBUG
+                print "[timeline] " + r.state + " at " + Int(r.timeMs / 1000).toStr() + "s -> " + res.code.toStr()
+            #end if
+            if r.state = "stopped" then
+                Http.get(s.uri + Plex.stopTranscodePath(m.top.sessionId), headers, 5000)
+                return
+            end if
+        end if
+    end while
+end sub
