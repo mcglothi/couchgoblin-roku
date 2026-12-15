@@ -1,0 +1,46 @@
+sub init()
+    m.list = m.top.findNode("list")
+    m.status = m.top.findNode("status")
+    m.top.observeField("focusedChild", "onFocus")
+    server = ParseJson(Store.read("server"))
+    m.top.findNode("title").text = server.name
+    m.task = CreateObject("roSGNode", "SectionsTask")
+    m.task.server = server
+    m.task.observeField("sections", "onSections")
+    m.task.observeField("error", "onError")
+    m.task.control = "run"
+end sub
+
+sub onFocus()
+    if m.top.hasFocus() then m.list.setFocus(true)
+end sub
+
+sub onSections(event as object)
+    content = CreateObject("roSGNode", "ContentNode")
+    for each s in event.getData()
+        item = content.createChild("ContentNode")
+        item.title = s.title
+    end for
+    m.list.content = content
+    m.status.text = ""
+    m.list.setFocus(true)
+end sub
+
+sub onError(event as object)
+    m.status.text = "Couldn't load libraries: " + event.getData()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "back" then
+        Store.remove("server")
+        m.top.done = { next: "ServersScreen" }
+        return true
+    else if key = "options" then
+        Store.remove("server")
+        Store.remove("authToken")
+        m.top.done = { next: "LinkScreen" }
+        return true
+    end if
+    return false
+end function

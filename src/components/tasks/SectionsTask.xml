@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chosen server's library sections. -->
+<component name="SectionsTask" extends="Task">
+    <script type="text/brightscript" uri="SectionsTask.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Http.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <interface>
+        <field id="server" type="assocarray" />
+        <!-- [{ key, title, type }] -->
+        <field id="sections" type="array" />
+        <field id="error" type="string" />
+    </interface>
+</component>

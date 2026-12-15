@@ -1,0 +1,37 @@
+sub init()
+    m.stage = m.top.findNode("stage")
+    m.current = invalid
+    route()
+end sub
+
+' Chooses the screen from what the registry holds: no token -> link; no server -> picker; else libraries.
+sub route()
+    if Store.read("authToken") = invalid then
+        show("LinkScreen")
+    else if Store.read("server") = invalid then
+        show("ServersScreen")
+    else
+        show("LibrariesScreen")
+    end if
+end sub
+
+sub show(name as string)
+    if m.current <> invalid then
+        m.current.unobserveField("done")
+        m.stage.removeChild(m.current)
+    end if
+    m.current = CreateObject("roSGNode", name)
+    m.current.observeField("done", "onScreenDone")
+    m.stage.appendChild(m.current)
+    m.current.setFocus(true)
+end sub
+
+' A screen finished: { next: "<screen>" } jumps there, anything else re-routes from stored state.
+sub onScreenDone(event as object)
+    result = event.getData()
+    if type(result) = "roAssociativeArray" and result.next <> invalid then
+        show(result.next)
+    else
+        route()
+    end if
+end sub

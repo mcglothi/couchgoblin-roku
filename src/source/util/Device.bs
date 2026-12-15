@@ -1,0 +1,24 @@
+' The device facts Plex.headers needs, plus the stable client id (generated once, kept in the registry).
+namespace DeviceInfo
+
+    function get() as object
+        di = CreateObject("roDeviceInfo")
+        app = CreateObject("roAppInfo")
+        clientId = Store.read("clientId")
+        if clientId = invalid or clientId = "" then
+            clientId = "couchgoblin-roku-" + LCase(di.GetRandomUUID())
+            Store.write("clientId", clientId)
+        end if
+        os = di.GetOSVersion()
+        name = di.GetFriendlyName()
+        if name = invalid or name = "" then name = "Roku"
+        return {
+            clientId: clientId
+            version: app.GetVersion()
+            model: di.GetModel()
+            osVersion: os.major + "." + os.minor + "." + os.build
+            friendlyName: "CouchGoblin (" + name + ")"
+        }
+    end function
+
+end namespace

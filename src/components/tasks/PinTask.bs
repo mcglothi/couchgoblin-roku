@@ -1,0 +1,26 @@
+sub init()
+    m.top.functionName = "work"
+end sub
+
+sub work()
+    headers = Plex.headers(DeviceInfo.get())
+    while not m.top.cancel
+        created = Http.post(Plex.pinCreateUrl(), headers)
+        pin = Plex.parsePin(created.json)
+        if pin = invalid then
+            m.top.error = "Couldn't reach plex.tv (" + created.code.toStr() + ")."
+            Sleep(5000)
+        else
+            m.top.code = pin.code
+            deadline = CreateObject("roTimespan")
+            while not m.top.cancel and deadline.TotalSeconds() < pin.expiresIn
+                Sleep(2000)
+                checked = Plex.parsePin(Http.get(Plex.pinCheckUrl(pin.id), headers).json)
+                if checked <> invalid and checked.authToken <> "" then
+                    m.top.authToken = checked.authToken
+                    return
+                end if
+            end while
+        end if
+    end while
+end sub

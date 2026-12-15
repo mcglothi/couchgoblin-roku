@@ -1,0 +1,32 @@
+sub init()
+    m.top.functionName = "work"
+end sub
+
+sub work()
+    dev = DeviceInfo.get()
+    res = Http.get(Plex.resourcesUrl(), Plex.headers(dev, Store.read("authToken")))
+    if res.code = 401 then
+        m.top.signedOut = true
+        return
+    end if
+    if res.code <> 200 then
+        m.top.error = "plex.tv answered " + res.code.toStr() + "."
+        return
+    end if
+    out = []
+    for each s in Plex.parseServers(res.json)
+        s.uri = ""
+        for each c in s.connections
+            timeout = 4000
+            if c.relay then timeout = 8000
+            probe = Http.get(c.uri + "/identity", Plex.headers(dev, s.accessToken), timeout)
+            if probe.code = 200 then
+                s.uri = c.uri
+                exit for
+            end if
+        end for
+        s.delete("connections")
+        out.push(s)
+    end for
+    m.top.servers = out
+end sub

@@ -1,0 +1,24 @@
+' Small persistent key/value store over the Roku registry (one section). Writes flush immediately.
+namespace Store
+
+    const SECTION = "couchgoblin"
+
+    function read(key as string) as dynamic
+        sec = CreateObject("roRegistrySection", SECTION)
+        if sec.Exists(key) then return sec.Read(key)
+        return invalid
+    end function
+
+    sub write(key as string, value as string)
+        sec = CreateObject("roRegistrySection", SECTION)
+        sec.Write(key, value)
+        sec.Flush()
+    end sub
+
+    sub remove(key as string)
+        sec = CreateObject("roRegistrySection", SECTION)
+        sec.Delete(key)
+        sec.Flush()
+    end sub
+
+end namespace

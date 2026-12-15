@@ -1,0 +1,13 @@
+sub init()
+    m.top.functionName = "work"
+end sub
+
+sub work()
+    s = m.top.server
+    res = Http.get(s.uri + "/library/sections", Plex.headers(DeviceInfo.get(), s.accessToken))
+    if res.code <> 200 then
+        m.top.error = "Server answered " + res.code.toStr() + "."
+        return
+    end if
+    m.top.sections = Plex.parseSections(res.json)
+end sub

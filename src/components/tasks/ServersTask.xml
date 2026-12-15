@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lists the account's servers from plex.tv and finds a working connection for each (local, then remote, then relay). -->
+<component name="ServersTask" extends="Task">
+    <script type="text/brightscript" uri="ServersTask.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Http.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <interface>
+        <!-- [{ name, clientIdentifier, accessToken, owned, uri }]; uri is "" when no connection answered. -->
+        <field id="servers" type="array" />
+        <field id="error" type="string" />
+        <field id="signedOut" type="boolean" value="false" />
+    </interface>
+</component>

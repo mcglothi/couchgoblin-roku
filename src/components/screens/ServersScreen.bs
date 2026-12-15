@@ -1,0 +1,54 @@
+sub init()
+    m.list = m.top.findNode("list")
+    m.status = m.top.findNode("status")
+    m.list.observeField("itemSelected", "onSelected")
+    m.top.observeField("focusedChild", "onFocus")
+    m.task = CreateObject("roSGNode", "ServersTask")
+    m.task.observeField("servers", "onServers")
+    m.task.observeField("error", "onError")
+    m.task.observeField("signedOut", "onSignedOut")
+    m.task.control = "run"
+end sub
+
+sub onFocus()
+    if m.top.hasFocus() then m.list.setFocus(true)
+end sub
+
+sub onServers(event as object)
+    m.servers = event.getData()
+    content = CreateObject("roSGNode", "ContentNode")
+    for each s in m.servers
+        item = content.createChild("ContentNode")
+        if s.uri = "" then
+            item.title = s.name + "   (unreachable)"
+        else
+            item.title = s.name
+        end if
+    end for
+    m.list.content = content
+    if m.servers.count() = 0 then
+        m.status.text = "No servers on this account."
+    else
+        m.status.text = ""
+    end if
+    m.list.setFocus(true)
+end sub
+
+sub onSelected(event as object)
+    s = m.servers[event.getData()]
+    if s.uri = "" then
+        m.status.text = s.name + " didn't answer on any of its addresses."
+        return
+    end if
+    Store.write("server", FormatJson(s))
+    m.top.done = { next: "LibrariesScreen" }
+end sub
+
+sub onError(event as object)
+    m.status.text = "Couldn't list servers: " + event.getData()
+end sub
+
+sub onSignedOut()
+    Store.remove("authToken")
+    m.top.done = { next: "LinkScreen" }
+end sub

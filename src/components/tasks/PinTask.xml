@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Creates a plex.tv PIN and polls it every 2 s until it carries an auth token; makes a new PIN when one expires. -->
+<component name="PinTask" extends="Task">
+    <script type="text/brightscript" uri="PinTask.bs" />
+    <script type="text/brightscript" uri="pkg:/source/plex/Plex.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Http.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Device.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <interface>
+        <field id="code" type="string" />
+        <field id="authToken" type="string" />
+        <field id="error" type="string" />
+        <field id="cancel" type="boolean" value="false" />
+    </interface>
+</component>

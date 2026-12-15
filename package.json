@@ -1,0 +1,19 @@
+{
+  "name": "couchgoblin-roku",
+  "version": "0.1.1",
+  "description": "CouchGoblin for Roku: a power-user Plex client",
+  "scripts": {
+    "build": "bsc",
+    "test": "scripts/test.sh",
+    "sim": "bsc && brs-cli out/couchgoblin-roku.zip",
+    "deploy": "scripts/deploy.sh"
+  },
+  "license": "GPL-3.0-or-later",
+  "devDependencies": {
+    "brighterscript": "^0.73.10",
+    "brs-engine": "^2.7.3",
+    "brs-node": "^2.7.3",
+    "roku-deploy": "^3.18.5"
+  },
+  "private": true
+}

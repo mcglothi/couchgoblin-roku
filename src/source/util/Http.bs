@@ -1,0 +1,43 @@
+' Blocking HTTP for Task threads only (roUrlTransfer can't run on the render thread).
+' Returns { code, body, json, error }: code is the HTTP status, or a negative curl code on a transport failure.
+namespace Http
+
+    function request(method as string, url as string, headers as object, body = "" as string, timeoutMs = 10000 as integer) as object
+        port = CreateObject("roMessagePort")
+        xfer = CreateObject("roUrlTransfer")
+        xfer.SetMessagePort(port)
+        xfer.SetUrl(url)
+        xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+        xfer.InitClientCertificates()
+        xfer.RetainBodyOnError(true)
+        xfer.EnableEncodings(true)
+        xfer.SetRequest(UCase(method))
+        for each k in headers
+            xfer.AddHeader(k, headers[k])
+        end for
+        if method = "GET" then
+            started = xfer.AsyncGetToString()
+        else
+            started = xfer.AsyncPostFromString(body)
+        end if
+        if not started then return { code: -1, body: "", json: invalid, error: "request did not start" }
+        msg = Wait(timeoutMs, port)
+        if type(msg) <> "roUrlEvent" then
+            xfer.AsyncCancel()
+            return { code: -28, body: "", json: invalid, error: "timeout" }
+        end if
+        text = msg.GetString()
+        result = { code: msg.GetResponseCode(), body: text, json: invalid, error: msg.GetFailureReason() }
+        if text <> invalid and text <> "" then result.json = ParseJson(text)
+        return result
+    end function
+
+    function get(url as string, headers as object, timeoutMs = 10000 as integer) as object
+        return Http.request("GET", url, headers, "", timeoutMs)
+    end function
+
+    function post(url as string, headers as object, body = "" as string) as object
+        return Http.request("POST", url, headers, body)
+    end function
+
+end namespace

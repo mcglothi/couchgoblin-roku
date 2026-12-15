@@ -1,0 +1,129 @@
+' Pure Plex helpers: no network, no SceneGraph. Safe to call from any thread and unit-tested in tests/.
+namespace Plex
+
+    const PRODUCT = "CouchGoblin"
+    const PLEX_TV = "https://plex.tv"
+
+    ' Headers every plex.tv and Plex Media Server request carries. `token` may be invalid (sign-in not done yet).
+    ' `dev` is { clientId, version, model, osVersion, friendlyName } (DeviceInfo.get() on a Roku).
+    function headers(dev as object, token = invalid as dynamic) as object
+        h = {
+            "Accept": "application/json"
+            "X-Plex-Product": PRODUCT
+            "X-Plex-Version": dev.version
+            "X-Plex-Client-Identifier": dev.clientId
+            "X-Plex-Platform": "Roku"
+            "X-Plex-Platform-Version": dev.osVersion
+            "X-Plex-Device": dev.model
+            "X-Plex-Device-Name": dev.friendlyName
+            "X-Plex-Provides": "player"
+        }
+        if token <> invalid and token <> "" then h["X-Plex-Token"] = token
+        return h
+    end function
+
+    function pinCreateUrl() as string
+        return PLEX_TV + "/api/v2/pins?strong=false"
+    end function
+
+    function pinCheckUrl(pinId as dynamic) as string
+        return PLEX_TV + "/api/v2/pins/" + Plex.toStr(pinId)
+    end function
+
+    function resourcesUrl() as string
+        return PLEX_TV + "/api/v2/resources?includeHttps=1&includeRelay=1&includeIPv6=0"
+    end function
+
+    function userUrl() as string
+        return PLEX_TV + "/api/v2/user"
+    end function
+
+    ' A plex.tv pin response -> { id, code, authToken, expiresIn } or invalid when the body isn't a pin.
+    function parsePin(json as dynamic) as dynamic
+        if type(json) <> "roAssociativeArray" or json.id = invalid or json.code = invalid then return invalid
+        token = json.authToken
+        if token = invalid then token = ""
+        expiresIn = json.expiresIn
+        if expiresIn = invalid then expiresIn = 900
+        return { id: json.id, code: json.code, authToken: token, expiresIn: expiresIn }
+    end function
+
+    ' plex.tv /resources -> the servers the account can use, each with its connections in try order:
+    ' [{ name, clientIdentifier, accessToken, owned, connections: [{ uri, local, relay }] }]
+    function parseServers(json as dynamic) as object
+        servers = []
+        if type(json) <> "roArray" then return servers
+        for each r in json
+            provides = r.provides
+            if type(r) = "roAssociativeArray" and provides <> invalid and Instr(1, provides, "server") > 0 then
+                conns = []
+                if type(r.connections) = "roArray" then
+                    for each c in r.connections
+                        if c.uri <> invalid then conns.push({ uri: c.uri, local: c.local = true, relay: c.relay = true })
+                    end for
+                end if
+                servers.push({
+                    name: Plex.toStr(r.name)
+                    clientIdentifier: Plex.toStr(r.clientIdentifier)
+                    accessToken: Plex.toStr(r.accessToken)
+                    owned: r.owned = true
+                    connections: Plex.orderConnections(conns)
+                })
+            end if
+        end for
+        return servers
+    end function
+
+    ' Try order: local direct, then remote direct, then Plex's relay (slow, bandwidth-capped) last.
+    function orderConnections(conns as object) as object
+        ordered = []
+        for each pass in ["local", "remote", "relay"]
+            for each c in conns
+                if pass = "relay" then
+                    take = c.relay
+                else if pass = "local" then
+                    take = c.local and not c.relay
+                else
+                    take = not c.local and not c.relay
+                end if
+                if take then ordered.push(c)
+            end for
+        end for
+        return ordered
+    end function
+
+    ' Join a server base URI and a path, adding the token as a query parameter (for URLs handed to Video/Poster
+    ' nodes, which can't carry request headers).
+    function mediaUrl(baseUri as string, path as string, token as string) as string
+        if Right(baseUri, 1) = "/" then baseUri = Left(baseUri, Len(baseUri) - 1)
+        sep = "?"
+        if Instr(1, path, "?") > 0 then sep = "&"
+        return baseUri + path + sep + "X-Plex-Token=" + token
+    end function
+
+    ' A server's /library/sections -> [{ key, title, type }].
+    function parseSections(json as dynamic) as object
+        out = []
+        if type(json) <> "roAssociativeArray" or type(json.MediaContainer) <> "roAssociativeArray" then return out
+        dirs = json.MediaContainer.Directory
+        if type(dirs) <> "roArray" then return out
+        for each d in dirs
+            out.push({ key: Plex.toStr(d.key), title: Plex.toStr(d.title), type: Plex.toStr(d.type) })
+        end for
+        return out
+    end function
+
+    function toStr(v as dynamic) as string
+        if v = invalid then return ""
+        t = type(v)
+        if t = "roString" or t = "String" then return v
+        if t = "roInteger" or t = "Integer" or t = "roLongInteger" or t = "LongInteger" then return v.toStr()
+        if t = "roFloat" or t = "Float" or t = "roDouble" or t = "Double" then return Str(v).trim()
+        if t = "roBoolean" or t = "Boolean" then
+            if v then return "true"
+            return "false"
+        end if
+        return ""
+    end function
+
+end namespace

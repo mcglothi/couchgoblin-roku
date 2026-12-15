@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Server picker: the account's Plex servers, reachable ones selectable. -->
+<component name="ServersScreen" extends="Group">
+    <script type="text/brightscript" uri="ServersScreen.bs" />
+    <script type="text/brightscript" uri="pkg:/source/util/Store.bs" />
+    <interface>
+        <field id="done" type="assocarray" />
+    </interface>
+    <children>
+        <Label text="Choose a server" translation="[160,120]" color="0xF5F0E8FF">
+            <Font role="font" uri="font:BoldSystemFontFile" size="56" />
+        </Label>
+        <Label id="status" text="Finding your servers…" translation="[160,220]" color="0x8A8178FF">
+            <Font role="font" uri="font:SystemFontFile" size="32" />
+        </Label>
+        <LabelList id="list" translation="[160,300]" itemSize="[1200,72]" color="0xC8BFB3FF" focusedColor="0x14110FFF" focusBitmapBlendColor="0xF5A623FF" />
+    </children>
+</component>
