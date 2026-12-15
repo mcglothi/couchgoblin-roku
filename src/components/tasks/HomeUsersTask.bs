@@ -4,7 +4,9 @@ end sub
 
 sub work()
     dev = DeviceInfo.get()
-    token = Store.read("authToken")
+    ' Always the account token: a restricted profile's own token may not be allowed to list or switch profiles.
+    token = Store.read("accountToken")
+    if token = invalid then token = Store.read("authToken")
     #if FIXTURES
         token = "fx"
     #end if

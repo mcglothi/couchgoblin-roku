@@ -23,8 +23,6 @@ end sub
 sub onParams()
     p = m.top.params
     m.startOffset = p.offset
-    s = Session.server()
-    dev = DeviceInfo.get()
     m.sessionId = LCase(CreateObject("roDeviceInfo").GetRandomUUID())
     m.timeline = CreateObject("roSGNode", "TimelineTask")
     m.timeline.ratingKey = p.ratingKey
@@ -32,23 +30,32 @@ sub onParams()
     m.timeline.duration = p.duration
     m.timeline.control = "run"
 
+    m.playTask = CreateObject("roSGNode", "PlayTask")
+    m.playTask.ratingKey = p.ratingKey
+    m.playTask.sessionId = m.sessionId
+    m.playTask.observeField("url", "onUrl")
+    m.playTask.control = "run"
+end sub
+
+sub onUrl(event as object)
+    p = m.top.params
     content = CreateObject("roSGNode", "ContentNode")
-    content.url = Plex.mediaUrl(s.uri, Plex.streamPath(p.ratingKey, m.sessionId, dev), s.accessToken)
+    content.url = event.getData()
     content.streamFormat = "hls"
     content.title = p.title
     if p.offset > 0 then content.PlayStart = Int(p.offset / 1000)
     m.video.content = content
     m.video.control = "play"
     m.video.setFocus(true)
+    #if DEBUG
+        print "[player] start " + p.ratingKey + " at " + Int(p.offset / 1000).toStr() + "s"
+    #end if
     #if FIXTURES
         ' No real stream in the simulator: pretend the video ends after 2 s, to exercise Up Next.
         m.fakeEnd = CreateObject("roSGNode", "Timer")
         m.fakeEnd.duration = 2
         m.fakeEnd.observeField("fire", "onFinished")
         m.fakeEnd.control = "start"
-    #end if
-    #if DEBUG
-        print "[player] start " + p.ratingKey + " at " + Int(p.offset / 1000).toStr() + "s"
     #end if
 end sub
 

@@ -58,7 +58,7 @@ sub onSelected(event as object)
         Store.remove("preferredServer")
         m.top.done = { reset: "ServersScreen" }
     else
-        for each k in ["server", "authToken", "preferredServer", "homeUser"]
+        for each k in ["server", "authToken", "accountToken", "preferredServer", "homeUser"]
             Store.remove(k)
         end for
         m.top.done = { reset: "LinkScreen" }

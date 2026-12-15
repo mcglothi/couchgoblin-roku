@@ -283,6 +283,36 @@ namespace Plex
         return "/video/:/transcode/universal/start.m3u8?" + q
     end function
 
+    ' The transcoder's decision for the same request (what it will direct-stream or transcode, and why).
+    function decisionPath(startPath as string) as string
+        ' Built by hand: roString.Replace isn't available on older Roku OS versions.
+        marker = "/transcode/universal/start.m3u8?"
+        at = Instr(1, startPath, marker)
+        if at = 0 then return startPath
+        return Left(startPath, at - 1) + "/transcode/universal/decision?" + Mid(startPath, at + Len(marker))
+    end function
+
+    ' A decision answer -> one log line of codes and decisions (no URLs, no tokens).
+    function describeDecision(json as dynamic) as string
+        mc = Plex.container(json)
+        if mc = invalid then return "no decision"
+        line = "general " + Plex.toStr(mc.generalDecisionCode) + " " + Plex.toStr(mc.generalDecisionText)
+        line = line + "; transcode " + Plex.toStr(mc.transcodeDecisionCode) + " " + Plex.toStr(mc.transcodeDecisionText)
+        if type(mc.Metadata) = "roArray" and mc.Metadata.count() > 0 then
+            media = mc.Metadata[0].Media
+            if type(media) = "roArray" and media.count() > 0 and type(media[0].Part) = "roArray" and media[0].Part.count() > 0 then
+                part = media[0].Part[0]
+                line = line + "; part " + Plex.toStr(part.decision)
+                if type(part.Stream) = "roArray" then
+                    for each st in part.Stream
+                        line = line + "; " + Plex.toStr(st.codec) + " " + Plex.toStr(st.decision)
+                    end for
+                end if
+            end if
+        end if
+        return line
+    end function
+
     ' Progress report: state is playing, paused, buffering or stopped; times in ms.
     function timelinePath(ratingKey as string, state as string, timeMs as integer, durationMs as integer) as string
         return "/:/timeline?ratingKey=" + ratingKey + "&key=" + CreateObject("roUrlTransfer").Escape("/library/metadata/" + ratingKey) + "&state=" + state + "&time=" + timeMs.toStr() + "&duration=" + durationMs.toStr() + "&playbackTime=" + timeMs.toStr()

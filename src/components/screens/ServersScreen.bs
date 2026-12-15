@@ -65,5 +65,7 @@ end sub
 
 sub onSignedOut()
     Store.remove("authToken")
+    Store.remove("accountToken")
+    Store.remove("homeUser")
     m.top.done = { reset: "LinkScreen" }
 end sub
