@@ -54,5 +54,8 @@ sub testItems()
     check("library total", Plex_totalSize(lib) = 3)
     check("library items", Plex_parseChildren(lib).count() = 3)
     check("total falls back to size", Plex_totalSize(ParseJson("{""MediaContainer"":{""size"":7}}")) = 7)
+    check("search path", Plex_searchPath("star wars") = "/hubs/search?limit=20&query=star%20wars")
+    found = Plex_parseHubs(fixture("search"))
+    check("search keeps video hubs only", found.count() = 2 and found[1].items[0].type = "show")
     check("stop", Plex_stopTranscodePath("sess1") = "/video/:/transcode/universal/stop?session=sess1")
 end sub

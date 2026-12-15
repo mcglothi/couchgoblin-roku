@@ -17,7 +17,7 @@
         <Label id="server" translation="[96,100]" color="0x8A8178FF">
             <Font role="font" uri="font:SystemFontFile" size="26" />
         </Label>
-        <Label id="hint" text="*  Libraries and account" translation="[1400,64]" width="424" horizAlign="right" color="0x8A8178FF">
+        <Label id="hint" text="*  Search, libraries, account" translation="[1400,64]" width="424" horizAlign="right" color="0x8A8178FF">
             <Font role="font" uri="font:SystemFontFile" size="24" />
         </Label>
         <Label id="status" text="Loading…" translation="[96,200]" color="0x8A8178FF">

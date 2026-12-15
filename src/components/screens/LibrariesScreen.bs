@@ -20,6 +20,7 @@ end sub
 
 sub showList()
     content = CreateObject("roSGNode", "ContentNode")
+    content.createChild("ContentNode").title = "Search"
     for each s in m.sections
         content.createChild("ContentNode").title = s.title
     end for
@@ -40,8 +41,12 @@ sub onError(event as object)
 end sub
 
 sub onSelected(event as object)
-    i = event.getData()
+    i = event.getData() - 1
     n = m.sections.count()
+    if i < 0 then
+        m.top.done = { push: "SearchScreen", params: {} }
+        return
+    end if
     if i < n then
         sec = m.sections[i]
         m.top.done = { push: "LibraryScreen", params: { key: sec.key, title: sec.title } }

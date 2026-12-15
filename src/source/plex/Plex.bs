@@ -305,6 +305,10 @@ namespace Plex
         return Plex.toInt(mc.size)
     end function
 
+    function searchPath(query as string) as string
+        return "/hubs/search?limit=20&query=" + CreateObject("roUrlTransfer").Escape(query)
+    end function
+
     function toStr(v as dynamic) as string
         if v = invalid then return ""
         t = type(v)
