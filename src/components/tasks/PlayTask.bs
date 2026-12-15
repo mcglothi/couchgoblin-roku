@@ -6,6 +6,8 @@ sub work()
     s = Session.server()
     dev = DeviceInfo.get()
     path = Plex.streamPath(m.top.ratingKey, m.top.sessionId, dev)
+    md = Plex.parseMetadata(Http.get(s.uri + Plex.metadataPath(m.top.ratingKey), Plex.headers(dev, s.accessToken)).json)
+    if md <> invalid then m.top.markers = md.markers
     #if DEBUG
         headers = Plex.headers(dev, s.accessToken)
         headers["X-Plex-Session-Identifier"] = m.top.sessionId

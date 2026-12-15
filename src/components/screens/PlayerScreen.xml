@@ -14,6 +14,7 @@
     <children>
         <Rectangle width="1920" height="1080" color="0x000000FF" />
         <Video id="video" width="1920" height="1080" enableUI="true" notificationInterval="1" />
+        <LabelList id="skip" visible="false" translation="[1500,860]" itemSize="[320,64]" color="0xF5F0E8FF" focusedColor="0x14110FFF" focusBitmapBlendColor="0xF5A623FF" />
         <Group id="upNext" visible="false" translation="[1180,760]">
             <Rectangle width="680" height="230" color="0x14110FE6" />
             <Rectangle width="8" height="230" color="0xF5A623FF" />

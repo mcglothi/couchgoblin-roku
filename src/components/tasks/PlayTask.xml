@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Builds the stream URL off the render thread (roUrlTransfer isn't allowed there). DEBUG builds also log the
+<!-- Builds the stream URL off the render thread (roUrlTransfer isn't allowed there) and fetches the item's intro and
+     credits markers. DEBUG builds also log the
      transcoder's decision, so a stream that won't play says why in the device console. -->
 <component name="PlayTask" extends="Task">
     <script type="text/brightscript" uri="PlayTask.bs" />
@@ -11,6 +12,7 @@
     <interface>
         <field id="ratingKey" type="string" />
         <field id="sessionId" type="string" />
+        <field id="markers" type="array" />
         <field id="url" type="string" />
     </interface>
 </component>

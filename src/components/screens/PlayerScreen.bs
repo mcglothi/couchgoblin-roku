@@ -12,6 +12,10 @@ sub init()
     m.upNext = m.top.findNode("upNext")
     m.countdown = m.top.findNode("countdown")
     m.countdown.observeField("fire", "onTick")
+    m.skip = m.top.findNode("skip")
+    m.skip.observeField("itemSelected", "onSkip")
+    m.markers = []
+    m.activeMarker = invalid
     m.upNextActions = m.top.findNode("upNextActions")
     m.upNextActions.observeField("itemSelected", "playNext")
 end sub
@@ -33,6 +37,7 @@ sub onParams()
     m.playTask = CreateObject("roSGNode", "PlayTask")
     m.playTask.ratingKey = p.ratingKey
     m.playTask.sessionId = m.sessionId
+    m.playTask.observeField("markers", "onMarkers")
     m.playTask.observeField("url", "onUrl")
     m.playTask.control = "run"
 end sub
@@ -53,7 +58,11 @@ sub onUrl(event as object)
     #if FIXTURES
         ' No real stream in the simulator: pretend the video ends after 2 s, to exercise Up Next.
         m.fakeEnd = CreateObject("roSGNode", "Timer")
-        m.fakeEnd.duration = 2
+        m.fakeEnd.duration = 4
+        m.fakeIntro = CreateObject("roSGNode", "Timer")
+        m.fakeIntro.duration = 1
+        m.fakeIntro.observeField("fire", "onFakeIntro")
+        m.fakeIntro.control = "start"
         m.fakeEnd.observeField("fire", "onFinished")
         m.fakeEnd.control = "start"
     #end if
@@ -74,8 +83,62 @@ sub onState(event as object)
     end if
 end sub
 
+#if FIXTURES
+    sub onFakeIntro()
+        updateSkip(45000)
+    end sub
+#end if
+
+sub onMarkers(event as object)
+    m.markers = event.getData()
+end sub
+
+' Shows "Skip intro" / "Skip credits" while the playhead is inside a marker, and hides it after.
+sub updateSkip(posMs as integer)
+    mk = Plex.activeMarker(m.markers, posMs)
+    if mk = invalid then
+        if m.activeMarker <> invalid then hideSkip()
+        return
+    end if
+    if m.activeMarker <> invalid and m.activeMarker.startMs = mk.startMs then return
+    m.activeMarker = mk
+    label = "Skip intro"
+    if mk.type = "credits" then label = "Skip credits"
+    content = CreateObject("roSGNode", "ContentNode")
+    content.createChild("ContentNode").title = label
+    m.skip.content = content
+    m.skip.visible = true
+    m.skip.setFocus(true)
+    #if DEBUG
+        print "[player] " + mk.type + " marker: offering skip"
+    #end if
+end sub
+
+sub hideSkip()
+    m.activeMarker = invalid
+    m.skip.visible = false
+    if m.skip.hasFocus() then m.video.setFocus(true)
+end sub
+
+' Intro: jump past it. Final credits of an episode: go straight to Up Next. Other credits: jump past them.
+sub onSkip()
+    mk = m.activeMarker
+    if mk = invalid then return
+    hideSkip()
+    #if DEBUG
+        print "[player] skip " + mk.type + " to " + Int(mk.endMs / 1000).toStr() + "s"
+    #end if
+    p = m.top.params
+    if mk.type = "credits" and mk.final and p.itemType = "episode" then
+        onFinished()
+    else
+        m.video.seek = Int(mk.endMs / 1000) + 1
+    end if
+end sub
+
 ' A progress report every 10 s while playing.
 sub onPosition(event as object)
+    updateSkip(Int(event.getData() * 1000))
     pos10 = Int(event.getData() / 10)
     if m.video.state = "playing" and pos10 <> m.lastReportAt then
         m.lastReportAt = pos10
@@ -95,6 +158,8 @@ end sub
 
 ' The end of the video: an episode looks for the next one (Up Next), anything else returns.
 sub onFinished()
+    if m.finished then return
+    hideSkip()
     p = m.top.params
     m.endedAt = p.duration
     if p.itemType = "episode" and p.showKey <> invalid and p.showKey <> "" then
@@ -156,12 +221,18 @@ end sub
 sub finish()
     if m.finished then return
     m.finished = true
+    hideSkip()
     report("stopped")
     m.video.control = "stop"
     m.top.done = { pop: true }
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    ' Any other key while the skip button has focus hands the remote back to the player.
+    if press and m.skip.visible and m.skip.hasFocus() and key <> "OK" and key <> "back" then
+        m.video.setFocus(true)
+        return false
+    end if
     if press and m.next <> invalid and key = "back" then
         m.countdown.control = "stop"
         m.top.done = { pop: true }

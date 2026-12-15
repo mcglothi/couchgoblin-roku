@@ -121,7 +121,7 @@ namespace Plex
     end function
 
     function metadataPath(ratingKey as string) as string
-        return "/library/metadata/" + ratingKey
+        return "/library/metadata/" + ratingKey + "?includeMarkers=1"
     end function
 
     function childrenPath(ratingKey as string) as string
@@ -206,6 +206,7 @@ namespace Plex
             seasonKey: Plex.toStr(m.parentRatingKey)
             genres: []
             videoResolution: ""
+            markers: Plex.parseMarkers(m.Marker)
         }
         if t = "episode" then
             if m.grandparentThumb <> invalid then item.poster = Plex.toStr(m.grandparentThumb)
@@ -398,6 +399,28 @@ namespace Plex
         end if
         if type(m) <> "roAssociativeArray" or m.ratingKey = invalid then return invalid
         return Plex.parseItem(m)
+    end function
+
+    ' Intro and credits markers -> [{ type, startMs, endMs, final }] (final: credits that run to the end).
+    function parseMarkers(list as dynamic) as object
+        out = []
+        if type(list) <> "roArray" then return out
+        for each mk in list
+            t = Plex.toStr(mk.type)
+            if t = "intro" or t = "credits" then
+                out.push({ type: t, startMs: Plex.toInt(mk.startTimeOffset), endMs: Plex.toInt(mk.endTimeOffset), final: mk.final = true })
+            end if
+        end for
+        return out
+    end function
+
+    ' The marker the playhead is inside, or invalid.
+    function activeMarker(markers as object, posMs as integer) as dynamic
+        if markers = invalid then return invalid
+        for each mk in markers
+            if posMs >= mk.startMs and posMs < mk.endMs then return mk
+        end for
+        return invalid
     end function
 
     function toStr(v as dynamic) as string
