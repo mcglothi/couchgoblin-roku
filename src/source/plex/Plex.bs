@@ -3,6 +3,7 @@ namespace Plex
 
     const PRODUCT = "CouchGoblin"
     const PLEX_TV = "https://plex.tv"
+    const CLIENTS_API = "https://clients.plex.tv/api/v2"
 
     ' Headers every plex.tv and Plex Media Server request carries. `token` may be invalid (sign-in not done yet).
     ' `dev` is { clientId, version, model, osVersion, friendlyName } (DeviceInfo.get() on a Roku).
@@ -307,6 +308,40 @@ namespace Plex
 
     function searchPath(query as string) as string
         return "/hubs/search?limit=20&query=" + CreateObject("roUrlTransfer").Escape(query)
+    end function
+
+    ' --- Plex Home ---
+
+    function homeUsersUrl() as string
+        return CLIENTS_API + "/home/users"
+    end function
+
+    ' /home/users -> [{ uuid, title, thumb, admin, protected, restricted }]; [] when the account has no Home.
+    function parseHomeUsers(json as dynamic) as object
+        out = []
+        if type(json) <> "roAssociativeArray" or type(json.users) <> "roArray" then return out
+        for each u in json.users
+            if u.uuid <> invalid then
+                out.push({ uuid: Plex.toStr(u.uuid), title: Plex.toStr(u.title), thumb: Plex.toStr(u.thumb), admin: u.admin = true, protected: u.protected = true, restricted: u.restricted = true })
+            end if
+        end for
+        return out
+    end function
+
+    ' Switching into a Home user: plex.tv takes this call's identity (token included) in the query only. The URL holds
+    ' a token: never log it.
+    function switchUserUrl(uuid as string, dev as object, token as string, pin = "" as string) as string
+        esc = CreateObject("roUrlTransfer")
+        q = "X-Plex-Product=" + PRODUCT + "&X-Plex-Version=" + esc.Escape(dev.version) + "&X-Plex-Client-Identifier=" + esc.Escape(dev.clientId)
+        q = q + "&X-Plex-Platform=Roku&X-Plex-Platform-Version=" + esc.Escape(dev.osVersion) + "&X-Plex-Token=" + token
+        if pin <> "" then q = q + "&pin=" + esc.Escape(pin)
+        return CLIENTS_API + "/home/users/" + uuid + "/switch?" + q
+    end function
+
+    ' A /switch answer's token, or "" when it has none.
+    function parseSwitchToken(json as dynamic) as string
+        if type(json) <> "roAssociativeArray" then return ""
+        return Plex.toStr(json.authToken)
     end function
 
     function toStr(v as dynamic) as string

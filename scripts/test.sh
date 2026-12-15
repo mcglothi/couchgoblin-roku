@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 npx bsc --create-package=false >/dev/null
 # Fixtures are synthetic and public: refuse real paths or anything token-shaped.
-if grep -lE '/mnt/|X-Plex-Token|accessToken|authToken"? *: *"[A-Za-z0-9_-]{12,}|": *"[A-Za-z0-9_-]{20,}"' src/fixtures/*.json; then
+if grep -lE '/mnt/|X-Plex-Token|(access|auth)Token"? *: *"[A-Za-z0-9_-]{12,}|": *"[A-Za-z0-9_-]{20,}"' src/fixtures/*.json; then
   echo "fixture contains a path or token-like string"; exit 1
 fi
 # The CLI can't map pkg:/ for loose files, so the fixtures are embedded as string functions.

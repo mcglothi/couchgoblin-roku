@@ -1,0 +1,32 @@
+sub init()
+    m.top.functionName = "work"
+end sub
+
+sub work()
+    dev = DeviceInfo.get()
+    token = Store.read("authToken")
+    #if FIXTURES
+        token = "fx"
+    #end if
+    if m.top.mode = "switch" then
+        res = Http.post(Plex.switchUserUrl(m.top.uuid, dev, token, m.top.pin), { "Accept": "application/json" })
+        if res.code = 401 or res.code = 403 then
+            m.top.wrongPin = true
+            return
+        end if
+        newToken = Plex.parseSwitchToken(res.json)
+        if res.code >= 300 or newToken = "" then
+            m.top.error = "plex.tv answered " + res.code.toStr() + "."
+            return
+        end if
+        m.top.token = newToken
+        return
+    end if
+    res = Http.get(Plex.homeUsersUrl(), Plex.headers(dev, token))
+    if res.code <> 200 then
+        ' An account without a Home answers an error: treat it as a single user.
+        m.top.users = []
+        return
+    end if
+    m.top.users = Plex.parseHomeUsers(res.json)
+end sub

@@ -26,6 +26,14 @@ sub onServers(event as object)
         end if
     end for
     m.list.content = content
+    ' Coming back from a profile switch: reconnect to the same server without asking.
+    preferred = Store.read("preferredServer")
+    for i = 0 to m.servers.count() - 1
+        if preferred <> invalid and m.servers[i].clientIdentifier = preferred and m.servers[i].uri <> "" then
+            choose(m.servers[i])
+            return
+        end if
+    end for
     if m.servers.count() = 0 then
         m.status.text = "No servers on this account."
     else
@@ -42,7 +50,12 @@ sub onSelected(event as object)
         m.status.text = s.name + " didn't answer on any of its addresses."
         return
     end if
+    choose(s)
+end sub
+
+sub choose(s as object)
     Store.write("server", FormatJson(s))
+    Store.write("preferredServer", s.clientIdentifier)
     m.top.done = { reset: "HomeScreen" }
 end sub
 

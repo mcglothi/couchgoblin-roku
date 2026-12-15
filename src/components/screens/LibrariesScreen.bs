@@ -24,6 +24,7 @@ sub showList()
     for each s in m.sections
         content.createChild("ContentNode").title = s.title
     end for
+    content.createChild("ContentNode").title = "Switch profile"
     content.createChild("ContentNode").title = "Change server"
     content.createChild("ContentNode").title = "Sign out"
     m.list.content = content
@@ -51,11 +52,15 @@ sub onSelected(event as object)
         sec = m.sections[i]
         m.top.done = { push: "LibraryScreen", params: { key: sec.key, title: sec.title } }
     else if i = n then
+        m.top.done = { push: "UsersScreen", params: { auto: false } }
+    else if i = n + 1 then
         Store.remove("server")
+        Store.remove("preferredServer")
         m.top.done = { reset: "ServersScreen" }
     else
-        Store.remove("server")
-        Store.remove("authToken")
+        for each k in ["server", "authToken", "preferredServer", "homeUser"]
+            Store.remove(k)
+        end for
         m.top.done = { reset: "LinkScreen" }
     end if
 end sub

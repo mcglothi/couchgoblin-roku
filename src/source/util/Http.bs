@@ -54,7 +54,16 @@ namespace Http
             path = Left(path, q - 1)
         end if
         name = ""
-        if Right(path, 5) = "/hubs" then
+        if Right(path, 10) = "/resources" then
+            name = "resources"
+        else if Right(path, 9) = "/identity" then
+            return { code: 200, body: "", json: invalid, error: "" }
+        else if Right(path, 11) = "/home/users" then
+            name = "home_users"
+        else if Right(path, 7) = "/switch" then
+            name = "switch"
+            if Instr(1, query, "pin=0000") > 0 then return { code: 401, body: "", json: invalid, error: "wrong pin" }
+        else if Right(path, 5) = "/hubs" then
             name = "hubs"
         else if Right(path, 12) = "/hubs/search" then
             name = "search"
